@@ -27,6 +27,23 @@ test("barreiras de um desvio padrão, duas direções, com referência analític
   assert.throws(() => simulate(100, 100, 0.002));
   assert.throws(() => simulate(100, -1, 0.002));
 });
+test("toque em dez barreiras com tendência logarítmica zero", () => {
+  // Princípio da reflexão: P(máximo >= z) = 2 * (1 - Phi(z)).
+  const sigma = 0.01;
+  for (const [z, probability] of [
+    [0.25, 0.802587],
+    [0.5, 0.617075],
+    [1, 0.317311],
+    [1.5, 0.133614],
+    [2, 0.0455],
+  ]) {
+    for (const side of [1, -1]) {
+      const target = 100 * Math.exp(side * z * sigma);
+      const result = simulate(100, target, sigma, sigma ** 2 / 2);
+      assert.ok(Math.abs(result.touch - probability) < 0.003);
+    }
+  }
+});
 test("horário de rede, identificação do ativo e defasagem", () => {
   const raw = {
     price: 3300,

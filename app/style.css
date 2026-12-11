@@ -998,6 +998,22 @@ button:disabled {
   min-width: 0;
   min-height: 0;
 }
+.excel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12px var(--mono);
+  padding: 6px 8px;
+  color: var(--gold);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.journal .excel {
+  margin: 10px 0;
+}
+.excel small {
+  display: block;
+}
 .saveTarget {
   width: 100%;
   background: var(--gold);

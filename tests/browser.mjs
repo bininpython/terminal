@@ -119,6 +119,46 @@ try {
     await page.keyboard.press("Escape");
     await page.locator(".board .scoreGroup").first().waitFor();
   }
+  await enter("historico");
+  if (!process.env.CHECK_HISTORY) {
+    const row = {
+      asset: "BTCUSD",
+      mode: "manual",
+      start: 48000,
+      goal: 48100,
+      probability: 0.72,
+      state: "hit",
+      time: Date.parse("2026-12-11T16:00:00Z"),
+      minutes: 60,
+      ends_at: "2026-12-11T17:00:00Z",
+      first_hit_at: "2026-12-11T16:01:00Z",
+      observed_at: "2026-12-11T16:01:00Z",
+      observed_price: 48101,
+    };
+    await page.route("**/api/historico?asset=all&mode=all&*", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            row,
+            {
+              ...row,
+              asset: "XAUUSD",
+              start: 3700,
+              goal: 3710,
+              observed_price: 3711,
+            },
+          ],
+          count: 2,
+        },
+      }),
+    );
+  }
+  const file = page.waitForEvent("download");
+  await modal.locator(".excel button").click();
+  const download = await file;
+  assert.equal(download.suggestedFilename(), "Aurum-Ouro-BTC-all.xlsx");
+  await download.saveAs("test-results/export.xlsx");
+  await page.keyboard.press("Escape");
   const agenda = page.locator("section").first();
   await agenda.locator("summary").click();
   await page.getByLabel("Buscar eventos").fill("renda gastos");

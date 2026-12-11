@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { usd, percent, stamp } from "../lib/display";
 import type { Row } from "./History";
+import Excel from "./Excel";
 const br = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
   dateStyle: "short",
@@ -111,7 +112,7 @@ export default function ManualList({ now }: { now: number }) {
   return (
     <div className="personal">
       <div className="lineScore">
-        Meu checklist <small>Manual · BRT</small>
+        Meu checklist <Excel compact />
       </div>
       {offline && <small>Não foi possível atualizar o checklist.</small>}
       {rows.map((r, i) => (

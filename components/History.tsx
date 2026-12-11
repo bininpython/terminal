@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { usd, percent, stamp, type Asset } from "../lib/display";
+import Excel from "./Excel";
 type Stat = { asset: Asset; mode: string; total: number; hits: number };
 import { Timing, status, duration } from "./ManualList";
 export type Row = {
@@ -94,6 +95,7 @@ export default function History({ asset, now }: { asset: Asset; now: number }) {
           <option value="manual">Manual</option>
         </select>
       </div>
+      <Excel mode={kind} />
       {error ? (
         <p role="alert">Histórico indisponível. Nova tentativa em um minuto.</p>
       ) : !log ? (
