@@ -4,6 +4,9 @@ import type { Entry } from "./types";
 export const commands = [
   "ouro",
   "xauusd",
+  "simular",
+  "previsao",
+  "previsão",
   "agenda hoje",
   "agenda semana",
   "feed fed",

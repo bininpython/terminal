@@ -556,3 +556,161 @@ select,
     max-height: 32%;
   }
 }
+.openForecast {
+  background: #f4bd5a;
+  color: #16110b;
+  font: bold 13px Arial;
+  white-space: nowrap;
+}
+.openForecast:hover,
+.parameters button:hover {
+  color: #15100a;
+  background: #ffcf79;
+}
+.projection {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid #434952;
+  padding: 0;
+  width: min(570px, 96vw);
+  max-height: 92dvh;
+  border-radius: 9px;
+  line-height: 1.45;
+}
+.projection::backdrop {
+  background: #030508ba;
+}
+.projection h2 {
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  justify-content: space-between;
+  z-index: 1;
+}
+.bodyForecast {
+  padding: 16px;
+}
+.projection small {
+  font: 12px/1.5 var(--mono);
+  display: block;
+}
+.quoteLine,
+.quick,
+.chances {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.quoteLine strong,
+.chances b {
+  font: bold 23px/1.4 var(--mono);
+  display: block;
+}
+.quoteLine div + div {
+  text-align: right;
+}
+.projection .parameters {
+  height: auto;
+  padding: 0;
+  margin: 15px 0 9px;
+  align-items: end;
+}
+.parameters label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.parameters input {
+  display: block;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin-top: 4px;
+  border-radius: 5px;
+  width: 100%;
+  color: var(--ink);
+  height: 38px;
+}
+.parameters button {
+  height: 38px;
+  white-space: nowrap;
+}
+.quick {
+  justify-content: flex-start;
+  font: 12px var(--mono);
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.quick button {
+  padding: 4px 6px;
+  background: #ffffff09;
+  color: var(--ink);
+}
+.outcome {
+  margin-top: 14px;
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+}
+.chances {
+  margin: 12px 0;
+}
+.chances div {
+  flex: 1;
+  border-left: 2px solid var(--gold);
+  background: #f4bd5a09;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chances b,
+.projection summary,
+.alert,
+.projection [role="alert"] {
+  color: var(--gold);
+}
+.projection p {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.projection summary {
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .chart h2 small {
+    display: none;
+  }
+  .bodyForecast {
+    padding: 11px;
+  }
+  .parameters {
+    flex-wrap: wrap;
+  }
+  .parameters button {
+    width: 100%;
+  }
+  .parameters label {
+    flex-basis: 44%;
+  }
+  .quick {
+    gap: 4px;
+  }
+  .quoteLine strong {
+    font-size: 18px;
+  }
+  .quoteLine span {
+    font-size: 12px;
+  }
+  .chances {
+    align-items: stretch;
+  }
+  .chances div {
+    font-size: 12px;
+  }
+  .chances b {
+    font-size: 20px;
+  }
+  .quoteLine small {
+    font-size: 11px;
+  }
+}

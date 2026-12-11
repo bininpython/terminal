@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { ExternalLink, ChartCandlestick } from "lucide-react";
 import { chart, zone } from "../lib/config";
 
-export default memo(function Chart() {
+export default memo(function Chart({ show }: { show: (v: boolean) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -39,7 +39,10 @@ export default memo(function Chart() {
     <>
       <h2>
         <ChartCandlestick /> Ouro <small>/ Dólar americano</small>
-        <b className="tag">Inicial · M15</b>
+        <b className="tag">M15</b>
+        <button className="openForecast" onClick={() => show(true)}>
+          Simular 1h
+        </button>
       </h2>
       {failed ? (
         <div className="empty">

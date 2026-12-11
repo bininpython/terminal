@@ -14,6 +14,7 @@ import { brand, zone, agencies, sources } from "../lib/config";
 import { period, status, type Filter } from "../lib/commands";
 import type { Entry, Reports, Agency } from "../lib/types";
 
+import Forecast from "../components/Forecast";
 import Gold from "../components/Gold";
 import { Filters, filtered, empty } from "../components/Filters";
 import { useNetworkTime } from "../components/useNetworkTime";
@@ -69,6 +70,7 @@ function fallback(prev: Reports | null) {
 export default function Home() {
   const [data, update] = useState<Reports | null>(null);
   const { now, offline } = useNetworkTime();
+  const [project, setProject] = useState(false);
   const [agenda, setAgenda] = useState(empty),
     [news, setNews] = useState(empty);
   const [tab, select] = useState<(typeof tabs)[number]>("Gráfico"),
@@ -279,7 +281,7 @@ export default function Home() {
           </div>
         </section>
         <section className={"chart " + (tab === "Gráfico" ? "active" : "")}>
-          <Chart />
+          <Chart show={setProject} />
           <Gold />
         </section>
         <section className={tab === "Notícias" ? "active" : ""}>
@@ -313,8 +315,19 @@ export default function Home() {
           </div>
         </section>
       </div>
+      <Forecast
+        open={project}
+        close={() => setProject(false)}
+        data={data}
+        now={offline ? 0 : now}
+      />
       <Prompt
         run={(cmd) => {
+          if (["simular", "previsao", "previsão"].includes(cmd)) {
+            select("Gráfico");
+            setProject(true);
+            return "";
+          }
           if (cmd === "feed fed" || cmd === "notícias" || cmd === "noticias") {
             select("Notícias");
             setNews(empty);
