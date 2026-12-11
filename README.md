@@ -48,7 +48,7 @@ O navegador consulta a rota ao abrir e a cada minuto. A resposta permite cache c
 
 ## Publicação e personalização
 
-Na Vercel, entre em Add New → Project, importe bininpython/terminal, selecione main e mantenha o diretório raiz e o preset Next.js. Use Node.js 24, sem chaves adicionais. Escolha Deploy e confira /api/macro e a página inicial na região implantada. O acesso das agências pode variar por rede.
+Na Vercel, entre em Add New → Project, importe bininpython/terminal, selecione main e mantenha o diretório raiz e o preset Next.js. O arquivo `vercel.json` define o framework `nextjs`. Deixe o campo Output Directory com o override desligado. A pasta `public` é reservada aos arquivos estáticos e a rota `/api/macro` precisa do servidor Next.js. Use Node.js 24, sem chaves adicionais. Escolha Deploy e confira /api/macro e a página inicial na região implantada. O acesso das agências pode variar por rede.
 
 Altere brand em lib/config.ts para trocar o nome na tela e nos metadados. Para mudar o provedor, ajuste chart no mesmo arquivo e substitua components/Chart.tsx, incluindo atribuição, configurações, avisos e link externo. Revise também o texto do comando em app/page.tsx e o teste de falha do widget.
 
