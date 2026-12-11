@@ -1,0 +1,55 @@
+import type { Quote } from "./forecast";
+const base = "https://api.exchange.coinbase.com/products/BTC-USD/";
+async function get(path: string, ttl: number) {
+  const r = await fetch(base + path, {
+    next: { revalidate: ttl },
+    redirect: "error",
+    signal: AbortSignal.timeout(8500),
+  });
+  if (!r.ok) throw Error("Coinbase " + r.status);
+  return r.json();
+}
+export async function bitcoin() {
+  const t = await get("ticker", 10);
+  const current = { time: Date.parse(t.time), price: Number(t.price) };
+  if (
+    !Number.isFinite(current.time) ||
+    !Number.isFinite(current.price) ||
+    current.price <= 0
+  )
+    throw Error("BTC/USD inválido");
+  return { current };
+}
+export function candles(data: unknown, seconds: number, now: number) {
+  if (!Array.isArray(data)) throw Error("Velas indisponíveis");
+  const points = new Map<number, Quote>();
+  for (const row of data) {
+    if (!Array.isArray(row)) continue;
+    const [t, l, h, , p] = row;
+    const time = (t + seconds) * 1000;
+    if (
+      Number.isSafeInteger(t) &&
+      t % seconds === 0 &&
+      time <= now &&
+      [l, h, p].every((x) => Number.isFinite(x) && x > 0) &&
+      p >= l &&
+      p <= h
+    )
+      points.set(time, { time, price: p });
+  }
+  return [...points.values()].sort((a, b) => a.time - b.time);
+}
+export async function bitcoinData() {
+  const [daily, short] = await Promise.all([
+    get("candles?granularity=86400", 900).catch(() => []),
+    get("candles?granularity=300", 45).catch(() => []),
+  ]);
+  const now = Date.now();
+  return {
+    points: candles(daily, 86400, now).map((p) => ({
+      date: new Date(p.time - 1).toISOString().slice(0, 10),
+      value: p.price,
+    })),
+    ticks: candles(short, 300, now).slice(-96),
+  };
+}

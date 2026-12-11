@@ -2,11 +2,18 @@ import { memo, useEffect, useRef, useState } from "react";
 import { ExternalLink, ChartCandlestick } from "lucide-react";
 import { chart, zone } from "../lib/config";
 
+import type { Asset, Panel } from "../lib/display";
 export default memo(function Chart({
   show,
+  asset,
+  choose,
 }: {
-  show: (v: "manual" | "auto") => void;
+  show: (v: Panel) => void;
+  asset: Asset;
+  choose: (a: Asset) => void;
 }) {
+  const btc = asset === "BTCUSD";
+  const symbol = btc ? "COINBASE:BTCUSD" : chart.symbol;
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -18,7 +25,7 @@ export default memo(function Chart({
     script.async = true;
     script.textContent = JSON.stringify({
       autosize: true,
-      symbol: chart.symbol,
+      symbol,
       interval: chart.interval,
       timezone: zone,
       theme: "dark",
@@ -38,23 +45,42 @@ export default memo(function Chart({
       clearTimeout(timer);
       root.replaceChildren();
     };
-  }, []);
+  }, [symbol]);
   return (
     <>
       <h2>
-        <ChartCandlestick /> Ouro <small>/ Dólar americano</small>
-        <b className="tag">M15</b>
+        <ChartCandlestick />
+        <select
+          className="instrument"
+          aria-label="Ativo"
+          value={asset}
+          onChange={(e) => choose(e.target.value as Asset)}
+        >
+          <option>XAUUSD</option>
+          <option>BTCUSD</option>
+        </select>
         <button className="openForecast" onClick={() => show("manual")}>
           Manual
         </button>
         <button className="autoForecast" onClick={() => show("auto")}>
           Auto · 30 min
         </button>
+        <button className="book" onClick={() => show("log")}>
+          Histórico
+        </button>
       </h2>
       {failed ? (
         <div className="empty">
           Não foi possível carregar o gráfico.{" "}
-          <a href={chart.url} target="_blank" rel="noreferrer">
+          <a
+            href={
+              btc
+                ? "https://www.tradingview.com/chart/?symbol=COINBASE%3ABTCUSD&interval=15"
+                : chart.url
+            }
+            target="_blank"
+            rel="noreferrer"
+          >
             Abrir na TradingView ↗
           </a>
         </div>
@@ -62,8 +88,16 @@ export default memo(function Chart({
         <div className="tradingview-widget-container" ref={host} />
       )}
       <div className="credit">
-        <a href={chart.url} target="_blank" rel="noreferrer">
-          OANDA · TradingView <ExternalLink />
+        <a
+          href={
+            btc
+              ? "https://www.tradingview.com/chart/?symbol=COINBASE%3ABTCUSD&interval=15"
+              : chart.url
+          }
+          target="_blank"
+          rel="noreferrer"
+        >
+          {btc ? "Coinbase" : "OANDA"} · TradingView <ExternalLink />
         </a>
         <span>Latência não verificada</span>
       </div>

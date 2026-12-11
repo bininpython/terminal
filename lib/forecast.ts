@@ -22,10 +22,11 @@ export function quote(raw: {
     throw Error("Cotação inválida");
   return { time, price: raw.price };
 }
-export function warning(q: Quote, now: number, minutes = 60) {
+export function warning(q: Quote, now: number, minutes = 60, btc = false) {
   if (!now) return "Sem sincronização";
   if (q.time > now + 5000) return "Horário da cotação à frente do servidor";
   if (now - q.time > 120000) return "Cotação defasada";
+  if (btc) return "";
   // Exclui também horizontes que atravessam a pausa diária.
   for (const t of [now, now + Math.min(60, minutes) * 60000]) {
     const d = DateTime.fromMillis(t, { zone: "America/New_York" });
@@ -59,6 +60,7 @@ export function estimate(
   data: Reports | null,
   now: number,
   minutes = 60,
+  btc = false,
 ) {
   const today = day(now);
   const valid = points.filter((p) => p.date <= today).slice(-121);
@@ -73,8 +75,7 @@ export function estimate(
       b = history[i],
       dt = b.time - a.time;
     if (
-      warning(a, a.time, 0) ||
-      warning(b, b.time, 0) ||
+      (!btc && (warning(a, a.time, 0) || warning(b, b.time, 0))) ||
       dt < 240000 ||
       dt > 390000 ||
       b.time > now + 5000 ||
@@ -89,7 +90,7 @@ export function estimate(
     now - history.at(-1)!.time < 390000 &&
     variance(intraday) > 0;
   const daily = returns.length >= 60 ? variance(returns.map((x) => x.r)) : 0;
-  const base = direct ? variance(intraday) : daily / 23;
+  const base = direct ? variance(intraday) : daily / (btc ? 24 : 23);
   if (!Number.isFinite(base) || base <= 0) return null;
   const available = agencies.filter(
     (a) => data?.[a].state === "ok" && now - (data[a].checked || 0) < 900000,

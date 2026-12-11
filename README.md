@@ -1,6 +1,6 @@
 # Aurum Terminal
 
-Painel de consulta em português para XAUUSD, agenda econômica dos EUA e política monetária. Next.js App Router, TypeScript estrito e rotas no próprio projeto. Sem login no terminal, ordens ou acesso a corretora. O histórico de produção fica no Supabase.
+Painel de consulta em português para XAUUSD e BTCUSD, agenda econômica dos EUA e política monetária. Next.js App Router, TypeScript estrito e rotas no próprio projeto. Sem login no terminal, ordens ou acesso a corretora. O histórico de produção fica no Supabase.
 
 ## Desenvolvimento
 
@@ -68,15 +68,15 @@ A rota /api/ouro combina as últimas 180 observações de [ouro](https://api.nbp
 
 Cada variação compara dois registros comuns consecutivos, inclusive quando há feriado entre eles. A janela seleciona as últimas 30, 60 ou 120 variações. Após alta e Após queda restringem a amostra às variações precedidas pela condição indicada. Cada percentual é a contagem da direção dividida pelo tamanho da amostra filtrada, com arredondamento de uma casa. Menos de dez observações ocultam os percentuais. O resultado descreve o histórico diário, sem estimar a próxima vela, o efeito de uma notícia ou uma probabilidade futura calibrada.
 
-## Projeções de XAU/USD
+## Projeções de XAU/USD e BTC/USD
 
-- **Manual** ou comando `simular`. Digite o alvo e o prazo em minutos, horas, dias ou semanas (inteiro entre 1 minuto e 365 dias). Deixe o preço inicial vazio para usar a [Gold API](https://gold-api.com/faqs). Tocar inclui cruzar o alvo e voltar. Terminar exige encerrar no nível ou além dele na direção escolhida.
+- **Manual** ou comando `simular`. Digite o alvo e o prazo em minutos, horas, dias ou semanas (inteiro entre 1 minuto e 365 dias). O preço inicial vem automaticamente da [Gold API](https://gold-api.com/faqs) ou da [Coinbase](https://api.exchange.coinbase.com/products/BTC-USD/ticker). Tocar inclui cruzar o alvo e voltar. Terminar exige encerrar no nível ou além dele na direção escolhida.
 - **Auto · 30 min**, `auto`, `previsão` ou `previsao`. Um clique consulta a referência e simula meia hora. O servidor ignora valores manuais nesse modo. Exibe mediana, probabilidades de alta e queda e frequência na faixa de ±0,1% da mediana com limites arredondados para fora ao centavo. Um preço exato isolado tem probabilidade zero sob uma distribuição contínua.
-- O POST /api/projecao calcula no servidor. A referência independente do gráfico pode ser reaproveitada por 30 segundos. O relógio é do servidor. Cotações adiantadas mais de 5 s, atrasadas mais de 2 min ou sujeitas à pausa de negociação recebem aviso. Sem referência o automático é suspenso. Um preço digitado ou uma janela fechada produz uma hipótese.
+- O POST /api/projecao calcula no servidor. A referência independente do gráfico pode ser reaproveitada por 30 segundos. O relógio é do servidor. Cotações adiantadas mais de 5 s, atrasadas mais de 2 min ou sujeitas à pausa de negociação recebem aviso. Sem referência o automático é suspenso. Uma janela fechada produz uma hipótese.
 
 ### Modelo e limites
 
-O horizonte civil termina no horário indicado em Brasília. Contamos horas negociáveis pelo fuso de Nova York de domingo às 18h a sexta às 17h, com pausa entre 17h e 18h e sem calendário de feriados. Se não houver sessão, a duração nominal vale só para ilustrar um cenário hipotético.
+Para Bitcoin, o mercado é contínuo e usa velas fechadas de cinco minutos e diárias da Coinbase, com 24 horas por dia. Para o ouro, o horizonte civil termina no horário indicado em Brasília. Contamos horas negociáveis pelo fuso de Nova York de domingo às 18h a sexta às 17h, com pausa entre 17h e 18h e sem calendário de feriados. Se não houver sessão, a duração nominal vale só para ilustrar um cenário hipotético.
 
 Para até 8 horas, usamos pelo menos 36 retornos logarítmicos recentes de 240 a 390 segundos, normalizados pela raiz do intervalo. Sem série suficiente ou em prazos maiores, usamos a variância diária de 60 a 120 retornos do NBP dividida por 23. A volatilidade é escalada pela raiz das horas negociáveis. No automático com série intradiária, usamos as últimas 24 variações normalizadas para estimar uma tendência, reduzindo seu peso com 96 intervalos neutros. Nos demais casos, assumimos retorno esperado simples zero.
 
@@ -86,8 +86,12 @@ Simulamos 50 mil trajetórias por movimento browniano geométrico com semente fi
 
 ### Supabase Terminal
 
-O código fica no GitHub e a aplicação na Vercel. A migração em supabase/migrations configura três tabelas com RLS, sem acesso direto pelo navegador. A função terminal-history verifica a assinatura OIDC, emissor, público e identidade de produção dos projetos autorizados antes de acessar o banco com credencial interna do Supabase. O verificador padrão de JWT do gateway precisa ficar desativado para esse emissor externo. Os arquivos Deno são independentes do build Next.js.
+O código fica no GitHub e a aplicação na Vercel. As migrações em supabase/migrations configuram as tabelas com RLS, sem acesso direto pelo navegador. A função terminal-history verifica a assinatura OIDC, emissor, público e identidade de produção dos projetos autorizados antes de acessar o banco com credencial interna do Supabase. O verificador padrão de JWT do gateway precisa ficar desativado para esse emissor externo. Os arquivos Deno são independentes do build Next.js.
 
-- terminal_quotes recebe XAU/USD pelo pg_cron a cada cinco minutos, mesmo sem visitas. O histórico local temporário serve como alternativa quando a consulta não está disponível.
-- terminal_inputs deduplica por SHA-256 os dados de entrada, incluindo agenda, comunicados, preços e estados das fontes. terminal_runs recebe os parâmetros e resultados de cada cálculo de produção sem identidade pessoal. O painel indica a confirmação da gravação. O uso local não grava.
-- A coleta tenta registrar o primeiro preço de sessão até seis minutos após o vencimento de uma projeção não hipotética. Uma amostra de cinco minutos não confirma todos os toques intraperíodo. Não há expurgo automático. Acompanhe o consumo do projeto.
+
+- terminal_quotes guarda XAU/USD e terminal_btc guarda velas encerradas de BTC/USD. A coleta roda a cada minuto pelo pg_cron. terminal_inputs mantém os dados de cada cálculo, e terminal_runs guarda as projeções, o preço observado e o resultado.
+- O botão Histórico e os comandos histórico e historico abrem os registros individuais filtrados por ativo e modo, paginados de 12 em 12. Um cookie aleatório HttpOnly identifica este navegador por até um ano. O banco só recebe seu hash. Limpar cookies ou trocar de domínio inicia outra lista. Os registros antigos sem identificador não ficam visíveis individualmente.
+- A lista Acertos é pública e mostra somente o automático de 30 min. Cada execução válida conta separadamente, inclusive janelas que se sobrepõem. A taxa por ativo é a fração das projeções verificadas que terminaram dentro de ±0,1% da mediana, com limites arredondados para fora ao centavo. Usa-se a última amostra nos 90 s anteriores ao vencimento. As 10 últimas decisões aparecem ao lado do gráfico e na guia Acertos no celular.
+- No manual, a contagem é pessoal e indica se houve toque observado. São usadas amostras do ouro, fechamentos de BTC e máximas e mínimas de velas BTC inteiramente contidas no intervalo. A ausência de toque observado não prova que o preço não passou pelo alvo entre amostras. Sem cobertura por minuto, uma tentativa sem toque fica sem dados suficientes.
+- A apuração roda a cada minuto com espera mínima de 90 s após o vencimento. Hipóteses, pendências e casos sem dados não entram nos denominadores. Frequência de acertos não é garantia de desempenho nem validação de calibração. O terminal não executa ordens.
+- Comandos adicionais: btc, btcusd e bitcoin escolhem Bitcoin, ouro e xauusd voltam ao ouro, acertos exibe o placar. A integração de histórico depende da Vercel em produção. O teste de interface com CHECK_HISTORY=1 verifica a persistência e requer as APIs públicas e o Supabase.

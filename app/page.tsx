@@ -14,12 +14,14 @@ import { brand, zone, agencies, sources } from "../lib/config";
 import { period, status, type Filter } from "../lib/commands";
 import type { Entry, Reports, Agency } from "../lib/types";
 
+import { Board } from "../components/Board";
 import Forecast from "../components/Forecast";
+import type { Asset, Panel } from "../lib/display";
 import Gold from "../components/Gold";
 import { Filters, filtered, empty } from "../components/Filters";
 import { useNetworkTime } from "../components/useNetworkTime";
 import { portuguese } from "../lib/pt";
-const tabs = ["Gráfico", "Agenda", "Notícias"] as const;
+const tabs = ["Gráfico", "Agenda", "Notícias", "Acertos"] as const;
 const filters: Filter[] = ["Todos", "Hoje", "Semana"];
 const fmt = (t: number, pattern: string) =>
   DateTime.fromMillis(t, { zone, locale: "pt-BR" }).toFormat(pattern);
@@ -70,7 +72,8 @@ function fallback(prev: Reports | null) {
 export default function Home() {
   const [data, update] = useState<Reports | null>(null);
   const { now, offline } = useNetworkTime();
-  const [project, setProject] = useState<"manual" | "auto" | null>(null);
+  const [project, setProject] = useState<Panel | null>(null);
+  const [asset, setAsset] = useState<Asset>("XAUUSD");
   const [agenda, setAgenda] = useState(empty),
     [news, setNews] = useState(empty);
   const [tab, select] = useState<(typeof tabs)[number]>("Gráfico"),
@@ -175,7 +178,7 @@ export default function Home() {
           </svg>
           {brand}
         </h1>
-        <strong>XAUUSD</strong>
+        <strong>{asset}</strong>
         <div className="health">
           {agencies.map((a) => (
             <span key={a} className={data?.[a].state}>
@@ -281,41 +284,56 @@ export default function Home() {
           </div>
         </section>
         <section className={"chart " + (tab === "Gráfico" ? "active" : "")}>
-          <Chart show={setProject} />
-          <Gold />
-        </section>
-        <section className={tab === "Notícias" ? "active" : ""}>
-          <h2>
-            <Radio /> Comunicados <b className="tag">FED</b>
-          </h2>
-          <Filters
-            fed
-            value={news}
-            onChange={(v) => {
-              setNews(v);
-              feed.current?.scrollTo(0, 0);
-            }}
+          <Chart
+            key={asset}
+            asset={asset}
+            choose={setAsset}
+            show={setProject}
           />
-          <div className="scroll" ref={feed}>
-            {!articles.length && (
-              <div className="empty">
-                {data?.Fed.items.length
-                  ? "Nenhum comunicado corresponde aos filtros."
-                  : data
-                    ? "Fed indisponível"
-                    : "Consultando Fed…"}
-              </div>
-            )}
-            {articles.map((e) => (
-              <Row key={e.url} item={e} now={now} />
-            ))}
-          </div>
-          <div className="checks">
-            Última consulta bem-sucedida{source("Fed")}
-          </div>
+          {asset === "XAUUSD" && (
+            <details className="dailyPanel">
+              <summary>Histórico diário do ouro</summary>
+              <Gold />
+            </details>
+          )}
         </section>
+        <div className="rightRail">
+          <Board active={tab === "Acertos"} />
+          <section className={tab === "Notícias" ? "active" : ""}>
+            <h2>
+              <Radio /> Comunicados <b className="tag">FED</b>
+            </h2>
+            <Filters
+              fed
+              value={news}
+              onChange={(v) => {
+                setNews(v);
+                feed.current?.scrollTo(0, 0);
+              }}
+            />
+            <div className="scroll" ref={feed}>
+              {!articles.length && (
+                <div className="empty">
+                  {data?.Fed.items.length
+                    ? "Nenhum comunicado corresponde aos filtros."
+                    : data
+                      ? "Fed indisponível"
+                      : "Consultando Fed…"}
+                </div>
+              )}
+              {articles.map((e) => (
+                <Row key={e.url} item={e} now={now} />
+              ))}
+            </div>
+            <div className="checks">
+              Última consulta bem-sucedida{source("Fed")}
+            </div>
+          </section>
+        </div>
       </div>
       <Forecast
+        key={asset}
+        asset={asset}
         mode={project}
         change={setProject}
         close={() => setProject(null)}
@@ -324,6 +342,19 @@ export default function Home() {
       />
       <Prompt
         run={(cmd) => {
+          if (cmd === "acertos") {
+            select("Acertos");
+            return "";
+          }
+          if (cmd === "historico" || cmd === "histórico") {
+            setProject("log");
+            return "";
+          }
+          if (["btc", "btcusd", "bitcoin"].includes(cmd)) {
+            setAsset("BTCUSD");
+            select("Gráfico");
+            return "BTCUSD · Coinbase";
+          }
           if (["simular", "auto", "previsao", "previsão"].includes(cmd)) {
             select("Gráfico");
             setProject(cmd === "simular" ? "manual" : "auto");
@@ -368,6 +399,7 @@ export default function Home() {
             );
           }
           select("Gráfico");
+          setAsset("XAUUSD");
           return "XAUUSD · OANDA / TradingView";
         }}
       />

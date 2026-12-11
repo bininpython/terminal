@@ -818,3 +818,237 @@ button:disabled {
   opacity: 0.55;
   cursor: wait;
 }
+.chart .instrument {
+  color: var(--gold);
+  font: bold 14px var(--mono);
+  margin-right: auto;
+}
+.chart .openForecast {
+  margin-left: 0;
+}
+.chart .book {
+  font-size: 13px;
+}
+@container (max-width:400px) {
+  .chart h2 svg {
+    display: none;
+  }
+  .chart h2 {
+    padding: 3px;
+    gap: 2px;
+  }
+  .chart h2 button,
+  .chart h2 .book {
+    font-size: 12px;
+    padding: 7px 5px;
+  }
+  .chart .instrument {
+    font-size: 12px;
+  }
+}
+@container (max-width:300px) {
+  .chart h2 {
+    flex-wrap: wrap;
+    height: auto;
+  }
+}
+.dailyPanel {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+}
+.dailyPanel summary {
+  cursor: pointer;
+  padding: 9px 14px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.dailyPanel .gold {
+  max-height: none;
+}
+.compact {
+  width: min(465px, 96vw);
+}
+.targetForm {
+  display: grid;
+  grid-template-columns: 1.6fr 0.78fr 1fr;
+  align-items: end;
+  height: auto;
+  padding: 0;
+  gap: 8px;
+  margin-top: 14px;
+}
+.targetForm label,
+.estimate,
+.score div,
+.record summary {
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+.targetForm input,
+.targetForm select {
+  display: block;
+  width: 100%;
+  height: 39px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  margin-top: 5px;
+  padding: 6px;
+}
+.targetForm button {
+  grid-column: 1/-1;
+  height: 38px;
+  font-weight: bold;
+}
+.estimate {
+  margin-block: 14px;
+}
+.estimate b {
+  display: block;
+  font: bold 27px var(--mono);
+  color: var(--ink);
+}
+.chance {
+  font: 14px/1.5 var(--mono);
+  margin-bottom: 13px;
+}
+.chance strong {
+  font-size: 19px;
+}
+.pager,
+.logFilters,
+.score,
+.record summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.pager {
+  margin-top: 12px;
+}
+.pager button {
+  color: var(--gold);
+  padding: 6px 0;
+}
+.logFilters select {
+  flex: 1;
+  padding: 8px;
+}
+.score {
+  margin: 14px 0;
+}
+.score div {
+  flex: 1;
+  padding: 9px;
+  background: var(--bg);
+  border-left: 2px solid var(--gold);
+}
+.score b,
+.record b {
+  display: block;
+  margin-top: 5px;
+  font: bold 14px var(--mono);
+  color: var(--ink);
+}
+.record {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.record small {
+  margin-top: 5px;
+}
+.record .hit {
+  color: var(--ok);
+}
+.record .miss {
+  color: #ff9095;
+}
+.record .pending {
+  color: var(--gold);
+}
+.journal summary {
+  font-size: 13px;
+}
+@media (max-width: 410px) {
+  .targetForm {
+    grid-template-columns: 1fr 1fr;
+  }
+  .targetForm label:first-child {
+    grid-column: 1/-1;
+  }
+  .record b {
+    font-size: 12px;
+  }
+  .quoteLine {
+    font-size: 12px;
+  }
+  .quoteLine strong {
+    font-size: 16px;
+  }
+}
+.rightRail {
+  display: grid;
+  grid-template-rows: minmax(0, 42fr) minmax(0, 58fr);
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.board .scroll {
+  padding: 2px 12px 9px;
+}
+.scoreGroup {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.board small {
+  display: block;
+  font: 11px/1.55 var(--mono);
+}
+.board summary {
+  cursor: pointer;
+  font: 12px var(--mono);
+  padding: 6px 0;
+}
+.lineScore {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: bold 13px var(--mono);
+  margin-bottom: 4px;
+}
+.board .hit {
+  color: var(--ok);
+}
+.board .miss {
+  color: #ff9195;
+}
+.board h2 {
+  height: 42px;
+  font-size: 14px;
+  gap: 6px;
+  padding-inline: 10px;
+}
+@media (max-width: 940px) {
+  .rightRail {
+    display: contents;
+  }
+  nav {
+    gap: 1px;
+  }
+  nav button {
+    padding: 8px 3px;
+    font-size: 13px;
+  }
+  .board small {
+    font-size: 13px;
+  }
+  .board summary {
+    font-size: 14px;
+  }
+}

@@ -22,7 +22,7 @@ async function db(path: string, body?: unknown) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!r.ok) throw Error("database " + r.status);
-  return body ? true : r.json();
+  return body && !path.startsWith("rpc/") ? true : r.json();
 }
 Deno.serve(async (req) => {
   if (req.method !== "POST") return reply({}, 405);
@@ -48,11 +48,25 @@ Deno.serve(async (req) => {
     return reply({}, 401);
   }
   try {
-    const { action, inputs, result } = await req.json();
+    const { action, inputs, result, viewer, symbol, kind, pg } =
+      await req.json();
+    if (action === "board") return reply(await db("rpc/terminal_board", {}));
+    if (action === "log") {
+      if (
+        !/^[a-f0-9]{64}$/.test(viewer) ||
+        !Number.isInteger(pg) ||
+        pg < 0 ||
+        pg > 100000
+      )
+        return reply({}, 400);
+      return reply(
+        await db("rpc/terminal_log_page", { who: viewer, symbol, kind, pg }),
+      );
+    }
     if (action === "history")
       return reply(
         await db(
-          "terminal_quotes?select=observed_at,price&order=observed_at.desc&limit=110",
+          "terminal_quotes?select=observed_at,price&order=observed_at.desc&limit=500",
         ),
       );
     if (action !== "save" || !inputs || !result) return reply({}, 400);
@@ -64,6 +78,8 @@ Deno.serve(async (req) => {
     ).join("");
     await db("terminal_inputs", { id, payload: inputs });
     await db("terminal_runs", {
+      viewer: viewer ?? null,
+      asset: result.asset ?? "XAUUSD",
       inputs_id: id,
       ends_at: new Date(result.time + result.minutes * 60000).toISOString(),
       mode: result.mode,

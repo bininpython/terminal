@@ -1,0 +1,188 @@
+import { useEffect, useState } from "react";
+import { usd, percent, stamp, type Asset } from "../lib/display";
+type Stat = { asset: Asset; mode: string; total: number; hits: number };
+type Row = {
+  time: number;
+  asset: Asset;
+  mode: string;
+  state: "hit" | "miss" | "unknown" | "pending" | "hypothesis";
+  start: number;
+  goal: number;
+  probability: number;
+  low: number;
+  high: number;
+  observed_price: number | null;
+  observed_at: string;
+  ends_at: string;
+  minutes: number;
+};
+type Log = { stats: Stat[]; count: number; items: Row[] };
+function score(s?: Stat) {
+  return s?.total
+    ? ((100 * s.hits) / s.total).toLocaleString("pt-BR", {
+        maximumFractionDigits: 1,
+      }) +
+        "% · " +
+        s.hits +
+        "/" +
+        s.total
+    : "Sem resultados";
+}
+export default function History({ asset }: { asset: Asset }) {
+  const [symbol, set] = useState<Asset>(asset),
+    [kind, filter] = useState("all"),
+    [page, move] = useState(0);
+  const [log, show] = useState<Log | null>(null),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    async function refresh() {
+      try {
+        const res = await fetch(
+          "/api/historico?asset=" + symbol + "&mode=" + kind + "&page=" + page,
+          { cache: "no-store", signal: ctrl.signal },
+        );
+        if (!res.ok) throw Error();
+        const json = await res.json();
+        if (!ctrl.signal.aborted) {
+          show(json);
+          fail(false);
+        }
+      } catch {
+        if (!ctrl.signal.aborted) fail(true);
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    return () => {
+      clearInterval(timer);
+      ctrl.abort();
+    };
+  }, [symbol, kind, page]);
+  function reset() {
+    show(null);
+    fail(false);
+    move(0);
+  }
+  return (
+    <div className="journal">
+      <div className="logFilters">
+        <select
+          aria-label="Ativo do histórico"
+          value={symbol}
+          onChange={(e) => {
+            reset();
+            set(e.target.value as Asset);
+          }}
+        >
+          <option>XAUUSD</option>
+          <option>BTCUSD</option>
+        </select>
+        <select
+          aria-label="Modo do histórico"
+          value={kind}
+          onChange={(e) => {
+            reset();
+            filter(e.target.value);
+          }}
+        >
+          <option value="all">Todos os modos</option>
+          <option value="auto">Auto 30 min</option>
+          <option value="manual">Manual</option>
+        </select>
+      </div>
+      {error ? (
+        <p role="alert">Histórico indisponível. Nova tentativa em um minuto.</p>
+      ) : !log ? (
+        <p>Carregando…</p>
+      ) : (
+        <>
+          <div className="score">
+            <div>
+              Acerto do terminal · Auto
+              <b>{score(log.stats.find((s) => s.mode === "auto"))}</b>
+            </div>
+            <div>
+              Seus alvos observados
+              <b>{score(log.stats.find((s) => s.mode === "manual"))}</b>
+            </div>
+          </div>
+          <details>
+            <summary>Como contamos</summary>
+            <p>
+              Auto · todas as projeções deste ativo com fechamento verificável.
+              Conta como acerto a última cotação nos 90 segundos anteriores ao
+              prazo dentro da faixa de ±0,1% da mediana.
+            </p>
+            <p>
+              Manual · seus alvos encontrados nas amostras de um minuto até o
+              prazo. Toques entre amostras podem escapar. Hipóteses, pendências
+              e casos sem dados suficientes ficam fora das taxas.
+            </p>
+          </details>
+          <p>Este navegador · {log.count} registros · Brasília</p>
+          {log.items.map((r, i) => {
+            const auto = r.mode === "auto";
+            const label = {
+              hit: auto ? "Acerto" : "Alvo observado",
+              miss: auto ? "Fora da faixa" : "Não observado",
+              unknown: "Sem dados",
+              pending: "Pendente",
+              hypothesis: "Hipótese",
+            }[r.state];
+            return (
+              <details className="record" key={r.time + "-" + i}>
+                <summary>
+                  <span>
+                    {auto ? "Auto 30 min" : "Manual"} · {stamp(r.time)}
+                    <b>
+                      {usd(r.goal)} · {percent(r.probability)}
+                    </b>
+                  </span>
+                  <span className={r.state}>{label}</span>
+                </summary>
+                <small>
+                  Início {usd(r.start)} · Até {stamp(r.ends_at)}
+                </small>
+                {auto && (
+                  <small>
+                    Faixa {usd(r.low)} a {usd(r.high)}
+                  </small>
+                )}
+                {r.observed_price != null && (
+                  <small>
+                    Última amostra {usd(r.observed_price)} ·{" "}
+                    {stamp(r.observed_at)}
+                  </small>
+                )}
+              </details>
+            );
+          })}
+          {log.count > 12 && (
+            <div className="pager">
+              <button
+                disabled={!page}
+                onClick={() => {
+                  show(null);
+                  move(page - 1);
+                }}
+              >
+                Anterior
+              </button>
+              {page + 1} / {Math.ceil(log.count / 12)}
+              <button
+                disabled={(page + 1) * 12 >= log.count}
+                onClick={() => {
+                  show(null);
+                  move(page + 1);
+                }}
+              >
+                Próxima
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

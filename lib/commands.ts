@@ -3,9 +3,15 @@ import { zone } from "./config";
 import type { Entry } from "./types";
 export const commands = [
   "ouro",
+  "btc",
+  "btcusd",
+  "bitcoin",
+  "histórico",
+  "historico",
   "xauusd",
   "simular",
   "auto",
+  "acertos",
   "previsao",
   "previsão",
   "agenda hoje",
