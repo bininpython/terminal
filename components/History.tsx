@@ -120,7 +120,10 @@ export default function History({ asset }: { asset: Asset }) {
               e casos sem dados suficientes ficam fora das taxas.
             </p>
           </details>
-          <p>Este navegador · {log.count} registros · Brasília</p>
+          <p>
+            Este navegador · {log.count}{" "}
+            {log.count === 1 ? "registro" : "registros"} · Brasília
+          </p>
           {log.items.map((r, i) => {
             const auto = r.mode === "auto";
             const label = {
