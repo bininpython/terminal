@@ -1,0 +1,32 @@
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6'
+const team="abnerlucas571-5728s-projects"
+const issuers=["https://oidc.vercel.com","https://oidc.vercel.com/"+team]
+const keys=issuers.map(i=>createRemoteJWKSet(new URL(i+"/.well-known/jwks")))
+const subjects=['terminal','terminal-oktz','terminal-xau'].map(p=>'owner:'+team+':project:'+p+':environment:production')
+const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'cache-control':'no-store'}})
+async function db(path:string,body?:unknown){
+ const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+ const r=await fetch(Deno.env.get('SUPABASE_URL')+'/rest/v1/'+path,{method:body?'POST':'GET',headers:{apikey:key,authorization:'Bearer '+key,'content-type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},body:body?JSON.stringify(body):undefined})
+ if(!r.ok)throw Error('database '+r.status)
+ return body?true:r.json()
+}
+Deno.serve(async req=>{
+ if(req.method!=='POST')return reply({},405)
+ try{
+ const token=req.headers.get('authorization')?.replace(/^Bearer /,'')||''
+ const idx=issuers.indexOf(decodeJwt(token).iss||'')
+ if(idx<0)return reply({},401)
+ await jwtVerify(token,keys[idx],{algorithms:['RS256'],issuer:issuers[idx],audience:'https://vercel.com/'+team,subject:subjects,requiredClaims:['exp']})
+ }catch{return reply({},401)}
+ try{
+ const {action,inputs,result}=await req.json()
+ if(action==='history')return reply(await db('terminal_quotes?select=observed_at,price&order=observed_at.desc&limit=110'))
+ if(action!=='save'||!inputs||!result)return reply({},400)
+ const bytes=new TextEncoder().encode(JSON.stringify(inputs))
+ if(bytes.length>600000)return reply({},413)
+ const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+ await db('terminal_inputs',{id,payload:inputs})
+ await db('terminal_runs',{inputs_id:id,ends_at:new Date(result.time+result.minutes*60000).toISOString(),mode:result.mode,hypothetical:result.hypothetical,result})
+ return reply({saved:true})
+ }catch{return reply({},502)}
+})

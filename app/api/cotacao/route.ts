@@ -23,7 +23,7 @@ export async function GET() {
     if (!response.ok) throw Error();
     const current = quote(await response.json());
     const checked = Date.now();
-    const history = warning(current, checked)
+    const history = warning(current, checked, 0)
       ? []
       : collect(prev?.history || [], current);
     const result = { current, checked, history };

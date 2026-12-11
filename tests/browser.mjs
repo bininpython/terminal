@@ -76,6 +76,13 @@ try {
   await page.screenshot({ path: "test-results/simulacao.png" });
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
+  await page.locator(".autoForecast").click();
+  await modal.locator(".chances").waitFor({ timeout: 32000 });
+  assert.match(await modal.locator(".chances").innerText(), /Terminar em alta/);
+  assert.equal(await modal.locator("input").count(), 0);
+  console.log(await modal.locator(".outcome").innerText());
+  await page.screenshot({ path: "test-results/auto.png" });
+  await page.keyboard.press("Escape");
   const agenda = page.locator("section").first();
   await agenda.locator("summary").click();
   await page.getByLabel("Buscar eventos").fill("renda gastos");
@@ -139,7 +146,9 @@ try {
   await page.locator(".openForecast").click();
   await modal.getByLabel("Preço inicial (USD)").fill("3.700,00");
   await modal.getByLabel("Alvo (USD)").fill("3695");
-  await modal.getByRole("button", { name: "Simular 1h" }).click();
+  await modal.getByLabel("Unidade do prazo").selectOption("sem");
+  await modal.getByLabel("Prazo", { exact: true }).fill("2");
+  await modal.getByRole("button", { name: "Simular 2sem" }).click();
   await modal.getByText("Terminar em ou abaixo", { exact: false }).waitFor();
   assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: "test-results/simulacao-mobile.png" });

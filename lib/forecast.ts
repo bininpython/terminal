@@ -22,12 +22,12 @@ export function quote(raw: {
     throw Error("Cotação inválida");
   return { time, price: raw.price };
 }
-export function warning(q: Quote, now: number) {
+export function warning(q: Quote, now: number, minutes = 60) {
   if (!now) return "Sem sincronização";
   if (q.time > now + 5000) return "Horário da cotação à frente do servidor";
   if (now - q.time > 120000) return "Cotação defasada";
   // Exclui também horizontes que atravessam a pausa diária.
-  for (const t of [now, now + hour]) {
+  for (const t of [now, now + Math.min(60, minutes) * 60000]) {
     const d = DateTime.fromMillis(t, { zone: "America/New_York" });
     if (
       d.weekday === 6 ||
@@ -58,22 +58,24 @@ export function estimate(
   history: Quote[],
   data: Reports | null,
   now: number,
+  minutes = 60,
 ) {
-  const valid = points.filter((p) => p.date <= day(now)).slice(-121);
-  const returns = valid
-    .slice(1)
-    .map((p, i) => ({
-      from: valid[i].date,
-      to: p.date,
-      r: Math.log(p.value / valid[i].value),
-    }));
+  const today = day(now);
+  const valid = points.filter((p) => p.date <= today).slice(-121);
+  const returns = valid.slice(1).map((p, i) => ({
+    from: valid[i].date,
+    to: p.date,
+    r: Math.log(p.value / valid[i].value),
+  }));
   const intraday: number[] = [];
   for (let i = history.length - 1; i > 0; i--) {
     const a = history[i - 1],
       b = history[i],
       dt = b.time - a.time;
     if (
-      dt < 295000 ||
+      warning(a, a.time, 0) ||
+      warning(b, b.time, 0) ||
+      dt < 240000 ||
       dt > 390000 ||
       b.time > now + 5000 ||
       now - b.time > 8 * hour
@@ -82,6 +84,7 @@ export function estimate(
     intraday.push(Math.log(b.price / a.price) * Math.sqrt(hour / dt));
   }
   const direct =
+    minutes <= 480 &&
     intraday.length >= 36 &&
     now - history.at(-1)!.time < 390000 &&
     variance(intraday) > 0;
@@ -94,7 +97,8 @@ export function estimate(
   const items = available.flatMap((a) => data![a].items);
   const nearby = items.filter(
     (e) =>
-      e.time > now - hour && e.time <= (e.agency === "Fed" ? now : now + hour),
+      e.time > now - hour &&
+      e.time <= (e.agency === "Fed" ? now : now + minutes * 60000),
   );
   const group = (e: Entry) => e.agency + ":" + e.tag;
   const groups = new Set(nearby.map(group));
@@ -112,9 +116,28 @@ export function estimate(
           (sample.length + 30),
       )
     : 1;
+  // Shrink the recent observed log-return trend toward zero with 96 prior intervals.
+  const drift = direct
+    ? (intraday.slice(0, 24).reduce((a, b) => a + b, 0) * Math.sqrt(12)) /
+      (Math.min(24, intraday.length) + 96)
+    : 0;
+  const effective =
+    minutes <= 60
+      ? factor
+      : Math.sqrt(
+          1 +
+            (factor ** 2 - 1) *
+              Math.min(
+                1,
+                (Math.max(1, new Set(nearby.map((e) => day(e.time))).size) *
+                  60) /
+                  minutes,
+              ),
+        );
   return {
-    sigma: Math.sqrt(base) * factor,
-    factor,
+    drift,
+    sigma: Math.sqrt(base) * effective,
+    factor: effective,
     adjusted,
     nearby,
     available,
@@ -125,7 +148,12 @@ export function estimate(
   };
 }
 export const paths = 50000;
-export function simulate(start: number, target: number, sigma: number) {
+export function simulate(
+  start: number,
+  target: number,
+  sigma: number,
+  drift = 0,
+) {
   if (
     ![start, target, sigma].every((n) => Number.isFinite(n) && n > 0) ||
     target === start
@@ -146,7 +174,7 @@ export function simulate(start: number, target: number, sigma: number) {
   for (let i = 0; i < paths; i++) {
     const normal =
       Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
-    const x = sigma * normal - (sigma * sigma) / 2;
+    const x = drift + sigma * normal - (sigma * sigma) / 2;
     ends[i] = start * Math.exp(x);
     const toward = upper ? x : -x;
     // Ponte browniana no log-preço condicionada ao ponto final.
@@ -159,11 +187,62 @@ export function simulate(start: number, target: number, sigma: number) {
       touch++;
   }
   ends.sort();
+  const median = ends[paths / 2];
+  const bandLow = Math.floor(median * 0.999 * 100) / 100,
+    bandHigh = Math.ceil(median * 1.001 * 100) / 100;
+  let above = 0,
+    inside = 0;
+  for (const p of ends) {
+    if (p > start) above++;
+    if (p >= bandLow && p <= bandHigh) inside++;
+  }
   return {
+    up: above / paths,
+    down: 1 - above / paths,
+    bandLow,
+    bandHigh,
+    inside: inside / paths,
     touch: touch / paths,
     finish: finish / paths,
     low: ends[paths / 10],
     median: ends[paths / 2],
     high: ends[(paths * 9) / 10],
   };
+}
+
+export function tradingHours(start: number, minutes: number) {
+  const end = start + minutes * 60000;
+  let day = DateTime.fromMillis(start, { zone: "America/New_York" }).startOf(
+    "day",
+  );
+  let duration = 0;
+  while (+day < end) {
+    const next = day.plus({ days: 1 });
+    function overlap(a: number, b: number) {
+      return Math.max(0, Math.min(end, b) - Math.max(start, a));
+    }
+    if (day.weekday <= 5) duration += overlap(+day, +day.set({ hour: 17 }));
+    if (day.weekday <= 4 || day.weekday === 7)
+      duration += overlap(+day.set({ hour: 18 }), +next);
+    day = next;
+  }
+  return duration / hour;
+}
+export type RequestMode = "manual" | "auto";
+export const units = { min: 1, h: 60, d: 1440, sem: 10080 };
+export function horizon(
+  mode: RequestMode,
+  n: number,
+  unit: keyof typeof units,
+) {
+  if (mode === "auto") return 30;
+  if (
+    mode !== "manual" ||
+    !Number.isSafeInteger(n) ||
+    n <= 0 ||
+    !Object.hasOwn(units, unit) ||
+    n * units[unit] > 525600
+  )
+    throw Error("Prazo inválido");
+  return n * units[unit];
 }

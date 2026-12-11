@@ -70,7 +70,7 @@ function fallback(prev: Reports | null) {
 export default function Home() {
   const [data, update] = useState<Reports | null>(null);
   const { now, offline } = useNetworkTime();
-  const [project, setProject] = useState(false);
+  const [project, setProject] = useState<"manual" | "auto" | null>(null);
   const [agenda, setAgenda] = useState(empty),
     [news, setNews] = useState(empty);
   const [tab, select] = useState<(typeof tabs)[number]>("Gráfico"),
@@ -316,16 +316,17 @@ export default function Home() {
         </section>
       </div>
       <Forecast
-        open={project}
-        close={() => setProject(false)}
-        data={data}
+        mode={project}
+        change={setProject}
+        close={() => setProject(null)}
+
         now={offline ? 0 : now}
       />
       <Prompt
         run={(cmd) => {
-          if (["simular", "previsao", "previsão"].includes(cmd)) {
+          if (["simular", "auto", "previsao", "previsão"].includes(cmd)) {
             select("Gráfico");
-            setProject(true);
+            setProject(cmd === "simular" ? "manual" : "auto");
             return "";
           }
           if (cmd === "feed fed" || cmd === "notícias" || cmd === "noticias") {

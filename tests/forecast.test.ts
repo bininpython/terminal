@@ -1,3 +1,4 @@
+import { horizon, tradingHours } from "../lib/forecast";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -80,4 +81,19 @@ test("contexto por agência, deduplicação e exclusão de Fed futuro e fonte ve
   assert.equal(result?.adjusted, true);
   data.Fed.state = "stale";
   assert.equal(estimate(points, [], data, now)?.adjusted, false);
+});
+test("prazo manual, janela automática fixa e pausas de mercado", () => {
+  assert.equal(horizon("manual", 3, "sem"), 30240);
+  assert.equal(horizon("manual", 4, "d"), 5760);
+  assert.equal(horizon("manual", 2, "h"), 120);
+  assert.equal(horizon("auto", 5, "sem"), 30);
+  assert.throws(() => horizon("manual", 53, "sem"));
+  assert.throws(() => horizon("manual", 1.5, "h"));
+  assert.equal(tradingHours(now, 30), 0.5);
+  assert.equal(tradingHours(now, 1440), 23);
+  assert.equal(tradingHours(now, 10080), 115);
+  assert.equal(tradingHours(now + 4 * 24 * hour, 30), 0);
+  const p = simulate(3000, 3003, 0.001);
+  assert.equal(p.up + p.down, 1);
+  assert.ok(p.inside > 0.66 && p.inside < 0.7);
 });

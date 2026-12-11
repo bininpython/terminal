@@ -5,6 +5,7 @@ export const commands = [
   "ouro",
   "xauusd",
   "simular",
+  "auto",
   "previsao",
   "previsão",
   "agenda hoje",
