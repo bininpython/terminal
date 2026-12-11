@@ -14,7 +14,11 @@ import { brand, zone, agencies, sources } from "../lib/config";
 import { period, status, type Filter } from "../lib/commands";
 import type { Entry, Reports, Agency } from "../lib/types";
 
-const tabs = ["Gráfico", "Agenda", "Feed"] as const;
+import Gold from "../components/Gold";
+import { Filters, filtered, empty } from "../components/Filters";
+import { useNetworkTime } from "../components/useNetworkTime";
+import { portuguese } from "../lib/pt";
+const tabs = ["Gráfico", "Agenda", "Notícias"] as const;
 const filters: Filter[] = ["Todos", "Hoje", "Semana"];
 const fmt = (t: number, pattern: string) =>
   DateTime.fromMillis(t, { zone, locale: "pt-BR" }).toFormat(pattern);
@@ -31,6 +35,8 @@ function Row({
   const fed = item.agency === "Fed";
   return (
     <a
+      title={item.title}
+      lang="pt-BR"
       className={"row " + (next ? "next" : "")}
       href={item.url}
       target="_blank"
@@ -42,8 +48,8 @@ function Row({
         {!fed && item.agency}
         <ArrowUpRight />
       </div>
-      <div className="title">{item.title}</div>
-      <time>{fmt(item.time, "dd LLL yyyy · HH:mm")}</time>
+      <div className="title">{portuguese(item)}</div>
+      <time>{fmt(item.time, "dd LLL yyyy · HH:mm")} BRT</time>
       <div className={item.time < now && !fed ? "past" : ""}>
         {status(item, now)}
       </div>
@@ -60,17 +66,11 @@ function fallback(prev: Reports | null) {
     ]),
   ) as Reports;
 }
-function Clock() {
-  const [time, setTime] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setTime(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return time ? fmt(time, "HH:mm:ss") : "--:--:--";
-}
 export default function Home() {
-  const [data, update] = useState<Reports | null>(null),
-    [now, tick] = useState(0);
+  const [data, update] = useState<Reports | null>(null);
+  const { now, offline } = useNetworkTime();
+  const [agenda, setAgenda] = useState(empty),
+    [news, setNews] = useState(empty);
   const [tab, select] = useState<(typeof tabs)[number]>("Gráfico"),
     [filter, choose] = useState<Filter>("Todos"),
     [contrast, theme] = useState(false);
@@ -98,7 +98,6 @@ export default function Home() {
       }
     }
     const init = setTimeout(() => {
-      tick(Math.floor(Date.now() / 60000) * 60000);
       try {
         const f = filters.find((x) => x === localStorage.getItem("filter"));
         if (f) choose(f);
@@ -106,15 +105,11 @@ export default function Home() {
       } catch {}
       refresh();
     }, 0);
-    const clock = setInterval(
-        () => tick(Math.floor(Date.now() / 60000) * 60000),
-        1000,
-      ),
-      poll = setInterval(refresh, 60000);
+    const poll = setInterval(refresh, 60000);
     return () => {
       active = false;
       clearTimeout(init);
-      clearInterval(clock);
+
       clearInterval(poll);
     };
   }, []);
@@ -126,14 +121,23 @@ export default function Home() {
   const events = [...(data?.BLS.items || []), ...(data?.BEA.items || [])].sort(
     (a, b) => a.time - b.time || Number(!!b.tag) - Number(!!a.tag),
   );
-  const next = events.find((e) => e.time >= now);
-  const rows = event
-    ? events.filter((e) => e.tag === event)
-    : period(events, now, filter);
+  const selected = filtered(events, agenda, now);
+  const next = now ? selected.find((e) => e.time >= now) : undefined;
+  const rows = !now
+    ? []
+    : event
+      ? selected.filter((e) => e.tag === event)
+      : filter === "Todos" &&
+          (agenda.from || agenda.to || agenda.state === "Vencidos")
+        ? selected
+        : period(selected, now, filter);
   const ordered = [
     ...rows.filter((e) => e.time >= now),
     ...rows.filter((e) => e.time < now).reverse(),
   ];
+  if (agenda.reverse) ordered.reverse();
+  const articles = filtered(data?.Fed.items || [], news, now);
+  if (news.reverse) articles.reverse();
   function change(f: Filter) {
     choose(f);
     search("");
@@ -151,7 +155,9 @@ export default function Home() {
         className={report?.state}
       >
         {a} · {report ? labels[report.state] : "Consultando"}
-        {report?.checked ? " · " + fmt(report.checked, "dd/MM HH:mm") : ""}
+        {report?.checked
+          ? " · " + fmt(report.checked, "dd/MM HH:mm") + " BRT"
+          : ""}
       </a>
     );
   }
@@ -175,9 +181,20 @@ export default function Home() {
             </span>
           ))}
         </div>
-        <div className="clock">
+        <div
+          className="clock"
+          title={
+            offline
+              ? "Falha de sincronização com o servidor"
+              : "Hora sincronizada pela rede"
+          }
+        >
           <Clock3 />
-          <Clock /> <small>Brasília</small>
+          <span title="Hora do servidor · Brasília">
+            {now ? fmt(now, "HH:mm:ss") : offline ? "Sem hora" : "--:--:--"}
+            {offline && now ? " *" : ""}
+          </span>{" "}
+          <small>Brasília</small>
         </div>
         <button
           aria-label="Alto contraste"
@@ -214,19 +231,37 @@ export default function Home() {
             ))}
             {event && <b>{event}</b>}
           </div>
+          <Filters
+            value={agenda}
+            onChange={(v) => {
+              setAgenda(v);
+              search("");
+              list.current?.scrollTo(0, 0);
+              if (v === empty || v.from || v.to || v.state === "Vencidos")
+                change("Todos");
+            }}
+          />
           <div className="scroll" ref={list}>
-            {next && !rows.includes(next) && !event && (
-              <div className="outside">
-                Próxima fora do filtro · {fmt(next.time, "dd/MM HH:mm")}
-                <br />
-                {next.title}
-              </div>
-            )}
+            {next &&
+              !rows.includes(next) &&
+              !event &&
+              !agenda.from &&
+              !agenda.to && (
+                <div className="outside">
+                  Próxima fora do filtro · {fmt(next.time, "dd/MM HH:mm")} BRT
+                  <br />
+                  {portuguese(next)}
+                </div>
+              )}
             {!rows.length && (
               <div className="empty">
-                {data
-                  ? "Sem eventos nas agendas disponíveis para este filtro."
-                  : "Consultando agendas…"}
+                {!now
+                  ? offline
+                    ? "Hora da rede indisponível"
+                    : "Sincronizando hora…"
+                  : data
+                    ? "Sem eventos nas agendas disponíveis para este filtro."
+                    : "Consultando agendas…"}
               </div>
             )}
             {ordered.map((e) => (
@@ -245,18 +280,31 @@ export default function Home() {
         </section>
         <section className={"chart " + (tab === "Gráfico" ? "active" : "")}>
           <Chart />
+          <Gold />
         </section>
-        <section className={tab === "Feed" ? "active" : ""}>
+        <section className={tab === "Notícias" ? "active" : ""}>
           <h2>
             <Radio /> Comunicados <b className="tag">FED</b>
           </h2>
+          <Filters
+            fed
+            value={news}
+            onChange={(v) => {
+              setNews(v);
+              feed.current?.scrollTo(0, 0);
+            }}
+          />
           <div className="scroll" ref={feed}>
-            {!data?.Fed.items.length && (
+            {!articles.length && (
               <div className="empty">
-                {data ? "Fed indisponível" : "Consultando Fed…"}
+                {data?.Fed.items.length
+                  ? "Nenhum comunicado corresponde aos filtros."
+                  : data
+                    ? "Fed indisponível"
+                    : "Consultando Fed…"}
               </div>
             )}
-            {data?.Fed.items.map((e) => (
+            {articles.map((e) => (
               <Row key={e.url} item={e} now={now} />
             ))}
           </div>
@@ -267,17 +315,21 @@ export default function Home() {
       </div>
       <Prompt
         run={(cmd) => {
-          if (cmd === "feed fed") {
-            select("Feed");
+          if (cmd === "feed fed" || cmd === "notícias" || cmd === "noticias") {
+            select("Notícias");
+            setNews(empty);
             feed.current?.scrollTo(0, 0);
             return "Fed · Política monetária";
           }
           if (cmd.startsWith("agenda")) {
             select("Agenda");
+            setAgenda(empty);
             change(cmd.endsWith("hoje") ? "Hoje" : "Semana");
             return cmd + " · Brasília";
           }
           if (cmd.startsWith("evento")) {
+            if (!now) return "Aguardando a hora da rede.";
+            setAgenda(empty);
             const tag = cmd.slice(-3).toUpperCase();
             const matches = events.filter((e) => e.tag === tag);
             const match = matches.find((e) => e.time >= now) || matches.at(-1);
@@ -295,6 +347,7 @@ export default function Home() {
               tag +
               " · " +
               fmt(match.time, "dd/MM/yyyy HH:mm") +
+              " BRT" +
               " · " +
               status(match, now) +
               " · Sem confirmação de publicação. Link na agenda."

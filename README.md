@@ -55,3 +55,15 @@ Altere brand em lib/config.ts para trocar o nome na tela e nos metadados. Para m
 ## Fase 2
 
 Só habilite a reação de 5 e 15 minutos com um fornecedor licenciado de candles M1 e horário confirmado da divulgação. Adicione um adaptador no servidor em lib, com credenciais apenas nas variáveis privadas da hospedagem. Normalize símbolo, fuso, instante de abertura e fechamento e série de preços para UTC. Defina a referência como o fechamento imediatamente anterior à divulgação e compare com os fechamentos em +5 e +15 minutos apenas quando os instantes coincidirem com os limites dos candles e a série estiver completa. Sem alinhamento, omita o cálculo. O resultado é descritivo. O widget não fornece essa série à aplicação. Considere banco de dados apenas para arquivo, sincronização ou histórico de resultados.
+
+## Horário de Brasília e filtros
+
+A rota /api/hora responde com o instante UTC do servidor sem cache. O navegador compensa metade do tempo de ida e volta e avança com performance.now(). Há nova sincronização a cada minuto e ao retornar à aba. Um asterisco indica falha recente. Após três minutos sem referência válida, o terminal suspende as classificações temporais da agenda. Não há substituição pelo relógio civil do PC. Notícias e eventos usam America/Sao_Paulo (BRT), independentemente do fuso do navegador.
+
+Os títulos são resumos em português por padrões de lib/pt.ts. Passe o mouse para conferir o original ou abra o link da agência. Uma categoria genérica identifica títulos desconhecidos. A tradução não altera o conteúdo do iframe nem das páginas externas. Os comandos notícias e noticias também abrem o Fed. Em Filtros e busca, combine palavras nos dois idiomas, sem acentos, datas inclusivas, agência, situação e indicador ou tema do Fed. Datas explícitas permitem consultar registros passados disponíveis. O teste de navegador simula uma data local inválida e exige também a disponibilidade do NBP.
+
+## Frequências diárias de ouro
+
+A rota /api/ouro combina as últimas 180 observações de [ouro](https://api.nbp.pl/api/cenyzlota/last/180/?format=json) e [câmbio USD da tabela A](https://api.nbp.pl/api/exchangerates/rates/a/usd/last/180/?format=json) do [banco central polonês](https://api.nbp.pl/). Para cada data comum, divide PLN por grama pelo câmbio médio PLN por dólar. As datas são as da série oficial. Os horários de apuração podem diferir. A série aproximada em dólares é independente da OANDA. A rota usa cache compartilhado de cinco minutos, reaproveita dados por uma hora e tenta recuperar a última amostra válida por até 48 horas em falhas. A aba consulta a cada 30 minutos.
+
+Cada variação compara dois registros comuns consecutivos, inclusive quando há feriado entre eles. A janela seleciona as últimas 30, 60 ou 120 variações. Após alta e Após queda restringem a amostra às variações precedidas pela condição indicada. Cada percentual é a contagem da direção dividida pelo tamanho da amostra filtrada, com arredondamento de uma casa. Menos de dez observações ocultam os percentuais. O resultado descreve o histórico diário, sem estimar a próxima vela, o efeito de uma notícia ou uma probabilidade futura calibrada.

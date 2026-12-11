@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    if (window === window.top) Date.now = () => Date.UTC(2001, 0, 1, 0, 0, 0);
+  });
+  const network = page.waitForResponse((r) => r.url().endsWith("/api/hora"));
   page.setDefaultTimeout(18000);
   page.on("pageerror", (err) => console.error(err.message));
   page.on("requestfailed", (r) =>
@@ -43,6 +47,34 @@ try {
     "chart frames",
     page.frames().map((f) => f.url().slice(0, 90)),
   );
+  const { utc } = await (await network).json();
+  const expected = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(utc);
+  const sec = (t) => t.split(":").reduce((r, a) => r * 60 + Number(a), 0);
+  const diff =
+    (sec(await page.locator(".clock span").innerText()) -
+      sec(expected) +
+      86400) %
+    86400;
+  assert.ok(diff < 35);
+  await page.locator(".rates").waitFor();
+  await page.getByLabel("Janela diária").selectOption("120");
+  await page.getByLabel("Variação anterior").selectOption("1");
+  await page.locator(".rates").waitFor();
+  const agenda = page.locator("section").first();
+  await agenda.locator("summary").click();
+  await page.getByLabel("Buscar eventos").fill("renda gastos");
+  await agenda
+    .locator(".title", { hasText: "Renda e gastos" })
+    .first()
+    .waitFor();
+  await agenda.getByRole("button", { name: "Limpar filtros" }).click();
+  await agenda.locator("summary").click();
+  await page.locator("h1").click();
   await page.keyboard.press("/");
   await input.pressSequentially("agen");
   await input.press("Tab");
@@ -65,6 +97,13 @@ try {
   await enter("limpar");
   await layout();
   await page.screenshot({ path: "test-results/mobile.png" });
+  const feed = page.locator("section.active");
+  await feed.locator("summary").click();
+  await page.getByLabel("Buscar notícias").fill("projecoes");
+  await feed.locator(".title", { hasText: "projeções" }).first().waitFor();
+  assert.match(await feed.locator("time").first().innerText(), /BRT/);
+  await layout();
+  await feed.locator("summary").click();
   await enter("evento cpi");
   if (!data.BLS.items.length)
     await page.getByText(/Sem registros de CPI/).waitFor();

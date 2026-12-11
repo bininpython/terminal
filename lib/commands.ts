@@ -7,6 +7,8 @@ export const commands = [
   "agenda hoje",
   "agenda semana",
   "feed fed",
+  "notícias",
+  "noticias",
   "evento cpi",
   "evento pce",
   "ajuda",

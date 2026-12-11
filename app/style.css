@@ -429,3 +429,130 @@ nav {
     display: none;
   }
 }
+.advanced,
+.gold {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 13px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.advanced {
+  overflow: auto;
+  flex: none;
+  max-height: 44%;
+}
+.advanced summary {
+  cursor: pointer;
+  line-height: 21px;
+  color: var(--gold);
+}
+.advanced > div,
+.goldTop,
+.rates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.advanced > div {
+  margin-top: 7px;
+}
+.advanced input:not([type="checkbox"]),
+select,
+.advanced button {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px;
+  font: 12px Arial;
+  min-width: 0;
+}
+.advanced input[type="search"] {
+  flex-basis: 100%;
+}
+.advanced label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+}
+.advanced input[type="date"] {
+  flex: 1;
+}
+.advanced select {
+  flex: auto;
+}
+.gold {
+  border-top: 1px solid var(--line);
+  padding: 11px 14px;
+  max-height: 40%;
+  overflow: auto;
+  flex: none;
+}
+.goldTop strong {
+  margin-right: auto;
+  color: var(--ink);
+}
+.rates {
+  justify-content: space-between;
+  font: 14px var(--mono);
+  margin: 9px 0 6px;
+}
+.rates b:first-child {
+  color: var(--ok);
+}
+.rates b + b {
+  color: #ff9095;
+}
+.bar {
+  height: 4px;
+  background: var(--muted);
+  display: flex;
+  border-radius: 5px;
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+.bar i {
+  background: var(--ok);
+}
+.bar i + i {
+  background: #f2727d;
+}
+.gold small {
+  font-size: 12px;
+}
+.gold a {
+  color: var(--gold);
+}
+@media (max-width: 550px) {
+  .gold {
+    padding: 9px;
+  }
+  .goldTop strong {
+    width: 100%;
+  }
+  .rates {
+    font-size: 12px;
+  }
+  .gold small {
+    font-size: 11px;
+  }
+  .clock {
+    white-space: nowrap;
+  }
+}
+@media (max-height: 510px) {
+  .chart {
+    overflow: auto;
+  }
+  .tradingview-widget-container {
+    min-height: 255px;
+  }
+  .checks {
+    padding: 3px;
+  }
+  .advanced {
+    max-height: 32%;
+  }
+}
