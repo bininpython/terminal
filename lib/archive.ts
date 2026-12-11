@@ -50,6 +50,18 @@ export async function archive(
   );
   return r?.saved === true;
 }
+export async function draft(inputs: unknown, result: unknown, viewer: string) {
+  const r = await invoke({ action: "draft", inputs, result, viewer }).catch(
+    () => null,
+  );
+  return r?.draftId ?? null;
+}
+export async function confirmDraft(draftId: string, viewer: string) {
+  const r = await invoke({ action: "confirm", draftId, viewer }).catch(
+    () => null,
+  );
+  return r?.saved;
+}
 export async function viewer() {
   const jar = await cookies();
   let value = jar.get("aurum_id")?.value;

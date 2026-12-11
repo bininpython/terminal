@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { usd, percent, stamp, type Asset } from "../lib/display";
 type Stat = { asset: Asset; mode: string; total: number; hits: number };
-type Row = {
+import { Timing, status, duration } from "./ManualList";
+export type Row = {
+  first_hit_at: string | null;
   time: number;
   asset: Asset;
   mode: string;
@@ -29,7 +31,7 @@ function score(s?: Stat) {
         s.total
     : "Sem resultados";
 }
-export default function History({ asset }: { asset: Asset }) {
+export default function History({ asset, now }: { asset: Asset; now: number }) {
   const [symbol, set] = useState<Asset>(asset),
     [kind, filter] = useState("all"),
     [page, move] = useState(0);
@@ -117,8 +119,10 @@ export default function History({ asset }: { asset: Asset }) {
             </p>
             <p>
               Manual · seus alvos encontrados nas amostras de um minuto até o
-              prazo. Toques entre amostras podem escapar. Hipóteses, pendências
-              e casos sem dados suficientes ficam fora das taxas.
+              prazo. O tempo é aproximado. Para velas do BTC usamos o horário de
+              fechamento do minuto. Toques entre amostras podem escapar.
+              Hipóteses, pendências e casos sem dados suficientes ficam fora das
+              taxas.
             </p>
           </details>
           <p>
@@ -127,13 +131,15 @@ export default function History({ asset }: { asset: Asset }) {
           </p>
           {log.items.map((r, i) => {
             const auto = r.mode === "auto";
-            const label = {
-              hit: auto ? "Acerto" : "Alvo observado",
-              miss: auto ? "Fora da faixa" : "Não observado",
-              unknown: "Sem dados",
-              pending: "Pendente",
-              hypothesis: "Hipótese",
-            }[r.state];
+            const label = !auto
+              ? status(r, now)
+              : {
+                  hit: auto ? "Acerto" : "Alvo observado",
+                  miss: auto ? "Fora da faixa" : "Não observado",
+                  unknown: "Sem dados",
+                  pending: "Pendente",
+                  hypothesis: "Hipótese",
+                }[r.state];
             return (
               <details className="record" key={r.time + "-" + i}>
                 <summary>
@@ -146,18 +152,29 @@ export default function History({ asset }: { asset: Asset }) {
                         : percent(r.touch ?? r.probability) + " de toque"}
                     </b>
                   </span>
-                  <span className={r.state}>{label}</span>
+                  <span className={r.state}>
+                    {label}
+                    {!auto && r.first_hit_at && (
+                      <small>
+                        Em ≈ {duration(Date.parse(r.first_hit_at) - r.time)}
+                      </small>
+                    )}
+                  </span>
                 </summary>
-                <small>
-                  Início {usd(r.start)} · Até {stamp(r.ends_at)}
-                </small>
+                {auto ? (
+                  <small>
+                    Início {usd(r.start)} · Até {stamp(r.ends_at)}
+                  </small>
+                ) : (
+                  <Timing r={r} />
+                )}
                 {auto && (
                   <small>
                     {percent(r.probability)} de fechar entre {usd(r.low)} e{" "}
                     {usd(r.high)}
                   </small>
                 )}
-                {r.observed_price != null && (
+                {auto && r.observed_price != null && (
                   <small>
                     Última amostra {usd(r.observed_price)} ·{" "}
                     {stamp(r.observed_at)}

@@ -1,7 +1,7 @@
 import { GET as market } from "../cotacao/route";
 import { GET as daily } from "../ouro/route";
 import { reports } from "../../../lib/data";
-import { history, archive, viewer } from "../../../lib/archive";
+import { history, archive, draft, viewer } from "../../../lib/archive";
 import {
   estimate,
   horizon,
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
   const target: number | null = auto ? null : body.target;
   const out = simulate(start, target, sigma, drift);
   const result = {
-    version: 4,
+    version: 5,
     asset,
     mode,
     time,
@@ -110,13 +110,12 @@ export async function POST(request: Request) {
           ? "Supabase"
           : "cache",
   };
-  const saved = await archive(
-    { data, points, ticks, stale: !!stale },
-    result,
-    await viewer(),
-  );
+  const inputs = { data, points, ticks, stale: !!stale };
+  const id = await viewer();
+  const saved = auto && (await archive(inputs, result, id));
+  const draftId = auto ? null : await draft(inputs, result, id);
   return Response.json(
-    { ...result, saved },
+    { ...result, saved, draftId },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

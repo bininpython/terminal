@@ -298,7 +298,7 @@ export default function Home() {
           )}
         </section>
         <div className="rightRail">
-          <Board active={tab === "Acertos"} />
+          <Board now={offline ? 0 : now} active={tab === "Acertos"} />
           <section className={tab === "Notícias" ? "active" : ""}>
             <h2>
               <Radio /> Comunicados <b className="tag">FED</b>

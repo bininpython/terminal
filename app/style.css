@@ -998,6 +998,41 @@ button:disabled {
   min-width: 0;
   min-height: 0;
 }
+.saveTarget {
+  width: 100%;
+  background: var(--gold);
+  color: var(--bg);
+  border-radius: 5px;
+  font-weight: bold;
+  margin-top: 10px;
+  padding: 10px;
+}
+.saveTarget:disabled {
+  cursor: default;
+}
+.personal {
+  margin-top: 9px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+  max-height: 165px;
+  overflow: auto;
+}
+.personal .lineScore,
+.autoTitle,
+.personal .pending {
+  color: var(--gold);
+}
+.autoTitle {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.personal details + details {
+  border-top: 1px solid var(--line);
+}
+.record summary > span:last-child {
+  text-align: right;
+  max-width: 45%;
+}
 .board .scroll {
   padding: 2px 12px 9px;
 }

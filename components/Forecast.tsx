@@ -20,6 +20,8 @@ type Result = {
   out: ReturnType<typeof simulate>;
   reason: string;
   saved: boolean;
+  draftId?: string;
+  hypothetical: boolean;
 };
 type Props = {
   asset: Asset;
@@ -38,6 +40,33 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
     [busy, loading] = useState(false);
   const [ref, setRef] = useState<Quote | null>(null);
   const req = useRef<AbortController | null>(null);
+  const [saving, setSaving] = useState(false);
+  async function confirm(r: Result) {
+    if (!r.draftId || saving || r.saved) return;
+    setSaving(true);
+    fail("");
+    try {
+      const res = await fetch("/api/checklist", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ draftId: r.draftId }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (res.status === 410) {
+        fail("Cálculo expirado. Calcule novamente.");
+        return;
+      }
+      if (!res.ok || !(await res.json()).saved) throw Error();
+      save((old) =>
+        old?.draftId === r.draftId && old ? { ...old, saved: true } : old,
+      );
+      window.dispatchEvent(new Event("checklist-saved"));
+    } catch {
+      fail("Não foi possível confirmar. Tente salvar novamente.");
+    } finally {
+      setSaving(false);
+    }
+  }
   const auto = mode === "auto";
   function reset() {
     save(null);
@@ -125,14 +154,16 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
       </h2>
       <div className="bodyForecast">
         {mode === "log" ? (
-          <History asset={asset} />
+          <History now={now} asset={asset} />
         ) : (
           <>
             {!auto && (
               <>
                 <div className="quoteLine">
                   Cotação de referência
-                  <strong>{ref ? usd(ref.price) : "—"}</strong>
+                  <strong>
+                    {r ? usd(r.start) : ref ? usd(ref.price) : "—"}
+                  </strong>
                 </div>
                 <form
                   className="targetForm"
@@ -152,7 +183,7 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                     <input
                       autoFocus
                       required
-                      disabled={busy}
+                      disabled={busy || saving}
                       inputMode="decimal"
                       placeholder="Digite o alvo"
                       value={target}
@@ -168,7 +199,7 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                       aria-label="Prazo"
                       type="number"
                       required
-                      disabled={busy}
+                      disabled={busy || saving}
                       min={1}
                       max={Math.floor(525600 / units[unit])}
                       step={1}
@@ -180,7 +211,7 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                     />
                   </label>
                   <select
-                    disabled={busy}
+                    disabled={busy || saving}
                     aria-label="Unidade do prazo"
                     value={unit}
                     onChange={(e) => {
@@ -193,7 +224,7 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                     <option value="d">Dias</option>
                     <option value="sem">Semanas</option>
                   </select>
-                  <button type="submit" disabled={busy}>
+                  <button type="submit" disabled={busy || saving}>
                     Calcular probabilidade
                   </button>
                 </form>
@@ -238,13 +269,42 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                   Simulação · {asset === "BTCUSD" ? "Coinbase" : "Gold API"} ·{" "}
                   {r.saved ? "Salva" : "Não salva"}
                 </small>
+                {!auto && (
+                  <>
+                    <small>
+                      Prazo desde o cálculo · {stamp(r.time)} BRT
+                      {r.hypothetical ? " · Sem apuração" : ""}
+                    </small>
+                    <button
+                      className="saveTarget"
+                      disabled={
+                        saving ||
+                        r.saved ||
+                        !r.draftId ||
+                        now >= r.time + r.minutes * 60000
+                      }
+                      onClick={() => confirm(r)}
+                    >
+                      {r.saved
+                        ? "✓ Salvo no checklist"
+                        : saving
+                          ? "Salvando…"
+                          : "Salvar no checklist"}
+                    </button>
+                    {!r.draftId && (
+                      <small>
+                        Histórico indisponível. Tente calcular novamente.
+                      </small>
+                    )}
+                  </>
+                )}
               </div>
             )}
             <div className="pager">
               <button onClick={() => change("log")}>Histórico e acertos</button>
               {auto && (
                 <button
-                  disabled={busy}
+                  disabled={busy || saving}
                   onClick={() => execute({ mode, asset })}
                 >
                   Recalcular

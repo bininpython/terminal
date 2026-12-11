@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { logPage, viewer } from "../../../lib/archive";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
@@ -13,6 +14,11 @@ export async function GET(request: Request) {
     pg > 100000
   )
     return Response.json({}, { status: 400 });
+  if (kind === "manual" && !(await cookies()).has("aurum_id"))
+    return Response.json(
+      { count: 0, items: [], stats: [] },
+      { headers: { "Cache-Control": "private,no-store" } },
+    );
   const result = await logPage(await viewer(), symbol, kind, pg);
   return Response.json(result || { error: "Histórico indisponível" }, {
     status: result ? 200 : 503,

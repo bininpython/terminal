@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ListChecks } from "lucide-react";
 import { stamp, usd, type Asset } from "../lib/display";
+import ManualList from "./ManualList";
 type Check = {
   ends_at: string;
   goal: number;
@@ -18,7 +19,7 @@ type BoardRow = {
   recent: Check[];
   next: { ends_at: string; goal: number } | null;
 };
-export function Board({ active }: { active: boolean }) {
+export function Board({ active, now }: { active: boolean; now: number }) {
   const [rows, setRows] = useState<BoardRow[] | null>(null),
     [offline, fail] = useState(false);
   useEffect(() => {
@@ -52,9 +53,11 @@ export function Board({ active }: { active: boolean }) {
     <section className={"board " + (active ? "active" : "")}>
       <h2>
         <ListChecks />
-        Acertos do terminal <b className="tag">30 min</b>
+        Acertos do terminal <b className="tag">BRT</b>
       </h2>
       <div className="scroll">
+        <ManualList now={now} />
+        <div className="autoTitle">Auto · 30 min</div>
         {offline && (
           <p className="alert">
             {rows ? "Placar desatualizado" : "Placar indisponível"}

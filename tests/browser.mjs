@@ -94,8 +94,27 @@ try {
   await page.screenshot({ path: "test-results/auto.png" });
   await page.keyboard.press("Escape");
   if (process.env.CHECK_HISTORY) {
+    await enter("simular");
+    await modal.getByLabel("Preço-alvo (USD)").fill("48100");
+    await modal.getByRole("button", { name: "Calcular probabilidade" }).click();
+    const save = modal.getByRole("button", { name: "Salvar no checklist" });
+    await save.waitFor({ timeout: 32000 });
+    assert.equal(await page.locator(".personal details").count(), 0);
+    await save.click();
+    await modal.getByText("✓ Salvo no checklist").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".personal details").first().waitFor();
+    assert.match(await page.locator(".personal").innerText(), /48\.100,00/);
+    await page.screenshot({ path: "test-results/checklist.png" });
     await enter("historico");
     await modal.locator(".record").first().waitFor();
+    await modal.getByLabel("Modo do histórico").selectOption("manual");
+    await modal
+      .locator(".record")
+      .filter({ hasText: "48.100,00" })
+      .first()
+      .click();
+    assert.equal(await modal.locator(".record").count(), 1);
     await page.screenshot({ path: "test-results/historico.png" });
     await page.keyboard.press("Escape");
     await page.locator(".board .scoreGroup").first().waitFor();

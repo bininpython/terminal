@@ -48,8 +48,19 @@ Deno.serve(async (req) => {
     return reply({}, 401);
   }
   try {
-    const { action, inputs, result, viewer, symbol, kind, pg } =
+    const { action, inputs, result, viewer, symbol, kind, pg, draftId } =
       await req.json();
+    if (action === "confirm") {
+      if (
+        !/^[a-f0-9]{64}$/.test(viewer) ||
+        typeof draftId !== "string" ||
+        !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(draftId)
+      )
+        return reply({}, 400);
+      return reply(
+        await db("rpc/terminal_confirm", { who: viewer, draft_id: draftId }),
+      );
+    }
     if (action === "board") return reply(await db("rpc/terminal_board", {}));
     if (action === "log") {
       if (
@@ -69,13 +80,30 @@ Deno.serve(async (req) => {
           "terminal_quotes?select=observed_at,price&order=observed_at.desc&limit=500",
         ),
       );
-    if (action !== "save" || !inputs || !result) return reply({}, 400);
+    if (!["draft", "save"].includes(action) || !inputs || !result)
+      return reply({}, 400);
     const bytes = new TextEncoder().encode(JSON.stringify(inputs));
     if (bytes.length > 600000) return reply({}, 413);
     const id = Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
       (b) => b.toString(16).padStart(2, "0"),
     ).join("");
+    if (action === "draft") {
+      if (result.mode !== "manual" || !/^[a-f0-9]{64}$/.test(viewer))
+        return reply({}, 400);
+      const idDraft = crypto.randomUUID();
+      await db("terminal_drafts", {
+        id: idDraft,
+        viewer,
+        expires_at: new Date(
+          result.time + result.minutes * 60000,
+        ).toISOString(),
+        payload: inputs,
+        inputs_id: id,
+        result,
+      });
+      return reply({ draftId: idDraft });
+    }
     await db("terminal_inputs", { id, payload: inputs });
     await db("terminal_runs", {
       viewer: viewer ?? null,
