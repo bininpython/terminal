@@ -84,10 +84,10 @@ export async function POST(request: Request) {
   const hours = active || minutes / 60;
   const sigma = model.sigma * Math.sqrt(hours);
   const drift = auto ? model.drift * hours : 0;
-  const target: number = auto ? start * 1.001 : body.target;
+  const target: number | null = auto ? null : body.target;
   const out = simulate(start, target, sigma, drift);
   const result = {
-    version: 3,
+    version: 4,
     asset,
     mode,
     time,

@@ -81,7 +81,14 @@ try {
   await page.getByLabel("Ativo", { exact: true }).selectOption("BTCUSD");
   await page.locator(".autoForecast").click();
   await modal.locator(".chance").waitFor({ timeout: 32000 });
-  assert.match(await modal.locator(".chance").innerText(), /de terminar entre/);
+  assert.match(
+    await modal.locator(".chance").innerText(),
+    /de tocar o alvo em até 30 min/,
+  );
+  assert.match(
+    await modal.locator(".closingRange").innerText(),
+    /de terminar entre/,
+  );
   assert.equal(await modal.locator("input").count(), 0);
   console.log(await modal.locator(".outcome").innerText());
   await page.screenshot({ path: "test-results/auto.png" });

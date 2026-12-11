@@ -2,7 +2,7 @@ import type { Quote } from "./forecast";
 const base = "https://api.exchange.coinbase.com/products/BTC-USD/";
 async function get(path: string, ttl: number) {
   const r = await fetch(base + path, {
-    next: { revalidate: ttl },
+    ...(ttl ? { next: { revalidate: ttl } } : { cache: "no-store" as const }),
     redirect: "error",
     signal: AbortSignal.timeout(8500),
   });
@@ -10,7 +10,7 @@ async function get(path: string, ttl: number) {
   return r.json();
 }
 export async function bitcoin() {
-  const t = await get("ticker", 10);
+  const t = await get("ticker", 0);
   const current = { time: Date.parse(t.time), price: Number(t.price) };
   if (
     !Number.isFinite(current.time) ||

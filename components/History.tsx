@@ -9,6 +9,7 @@ type Row = {
   start: number;
   goal: number;
   probability: number;
+  touch?: number | null;
   low: number;
   high: number;
   observed_price: number | null;
@@ -139,7 +140,10 @@ export default function History({ asset }: { asset: Asset }) {
                   <span>
                     {auto ? "Auto 30 min" : "Manual"} · {stamp(r.time)}
                     <b>
-                      {usd(r.goal)} · {percent(r.probability)}
+                      {usd(r.goal)} ·{" "}
+                      {auto && r.touch == null
+                        ? percent(r.probability) + " na faixa"
+                        : percent(r.touch ?? r.probability) + " de toque"}
                     </b>
                   </span>
                   <span className={r.state}>{label}</span>
@@ -149,7 +153,8 @@ export default function History({ asset }: { asset: Asset }) {
                 </small>
                 {auto && (
                   <small>
-                    Faixa {usd(r.low)} a {usd(r.high)}
+                    {percent(r.probability)} de fechar entre {usd(r.low)} e{" "}
+                    {usd(r.high)}
                   </small>
                 )}
                 {r.observed_price != null && (

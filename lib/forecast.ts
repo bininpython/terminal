@@ -151,17 +151,18 @@ export function estimate(
 export const paths = 50000;
 export function simulate(
   start: number,
-  target: number,
+  target: number | null,
   sigma: number,
   drift = 0,
 ) {
   if (
-    ![start, target, sigma].every((n) => Number.isFinite(n) && n > 0) ||
-    target === start
+    ![start, target ?? start, sigma].every(
+      (n) => Number.isFinite(n) && n > 0,
+    ) ||
+    target === start ||
+    !Number.isFinite(drift)
   )
     throw Error("Parâmetros inválidos");
-  const upper = target > start;
-  const barrier = Math.abs(Math.log(target / start));
   let seed = 0x2f42b931;
   function random() {
     seed ^= seed << 13;
@@ -177,23 +178,25 @@ export function simulate(
       Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
     const x = drift + sigma * normal - (sigma * sigma) / 2;
     ends[i] = start * Math.exp(x);
-    const toward = upper ? x : -x;
-    // Ponte browniana no log-preço condicionada ao ponto final.
-    if (toward >= barrier) {
-      finish++;
-      touch++;
-    } else if (
-      random() < Math.exp((-2 * barrier * (barrier - toward)) / (sigma * sigma))
-    )
-      touch++;
   }
   ends.sort();
   const median = ends[paths / 2];
+  // O automático usa exatamente a mediana exibida em centavos.
+  const goal = target ?? Number(median.toFixed(2));
+  const upper = goal > start;
+  const barrier = Math.abs(Math.log(goal / start));
   const bandLow = Math.floor(median * 0.999 * 100) / 100,
     bandHigh = Math.ceil(median * 1.001 * 100) / 100;
   let above = 0,
     inside = 0;
   for (const p of ends) {
+    // Probabilidade condicional de cruzamento entre o início e o fim de cada trajetória.
+    const toward = (upper ? 1 : -1) * Math.log(p / start);
+    if (toward >= barrier) {
+      finish++;
+      touch++;
+    } else
+      touch += Math.exp((-2 * barrier * (barrier - toward)) / (sigma * sigma));
     if (p > start) above++;
     if (p >= bandLow && p <= bandHigh) inside++;
   }
@@ -203,6 +206,7 @@ export function simulate(
     bandLow,
     bandHigh,
     inside: inside / paths,
+    goal,
     touch: touch / paths,
     finish: finish / paths,
     low: ends[paths / 10],

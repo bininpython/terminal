@@ -210,19 +210,30 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                   {usd(r.start)} → {stamp(r.time + r.minutes * 60000)} BRT{" "}
                   {now >= r.time + r.minutes * 60000 ? "· Encerrada" : ""}
                 </small>
-                <div className="estimate">
-                  {auto ? "Preço projetado" : "Preço-alvo"}
-                  <b>{usd(auto ? r.out.median : r.target)}</b>
+                <div className="targetPair">
+                  <div className="estimate">
+                    {auto ? "Preço projetado em 30 min" : "Preço-alvo"}
+                    <b>{usd(r.out.goal)}</b>
+                  </div>
+                  <div className="chance">
+                    <strong>
+                      {r.start === r.out.goal ? "100%" : percent(r.out.touch)}
+                    </strong>
+                    <span>
+                      {r.start === r.out.goal
+                        ? "Alvo já atingido no início"
+                        : auto
+                          ? "de tocar o alvo em até 30 min"
+                          : "de tocar o alvo até o prazo"}
+                    </span>
+                  </div>
                 </div>
-                <div className="chance">
-                  <strong>{percent(auto ? r.out.inside : r.out.touch)}</strong>
-                  {auto
-                    ? " de terminar entre " +
-                      usd(r.out.bandLow) +
-                      " e " +
-                      usd(r.out.bandHigh)
-                    : " de tocar o alvo até o prazo"}
-                </div>
+                {auto && (
+                  <p className="closingRange">
+                    <b>{percent(r.out.inside)}</b> de terminar entre{" "}
+                    {usd(r.out.bandLow)} e {usd(r.out.bandHigh)}.
+                  </p>
+                )}
                 <small>
                   Simulação · {asset === "BTCUSD" ? "Coinbase" : "Gold API"} ·{" "}
                   {r.saved ? "Salva" : "Não salva"}

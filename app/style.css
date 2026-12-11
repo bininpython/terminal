@@ -1052,3 +1052,49 @@ button:disabled {
     font-size: 14px;
   }
 }
+.targetPair {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 15px;
+  margin: 16px 0;
+}
+.targetPair .estimate,
+.targetPair .chance {
+  margin: 0;
+}
+.targetPair .chance {
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+  font: 13px/1.35 Arial;
+  color: var(--muted);
+}
+.targetPair .chance strong {
+  display: block;
+  font: bold 23px var(--mono);
+}
+.targetPair .estimate b {
+  font-size: 23px;
+  margin-top: 4px;
+}
+.compact .closingRange {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+@media (max-width: 440px) {
+  .targetPair {
+    gap: 8px;
+  }
+  .targetPair .estimate b,
+  .targetPair .chance strong {
+    font-size: clamp(16px, 5vw, 21px);
+  }
+  .targetPair .chance {
+    padding-left: 8px;
+    font-size: 12px;
+  }
+  .targetPair .estimate {
+    max-width: 46vw;
+  }
+}

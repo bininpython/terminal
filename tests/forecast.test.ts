@@ -97,3 +97,14 @@ test("prazo manual, janela automática fixa e pausas de mercado", () => {
   assert.equal(p.up + p.down, 1);
   assert.ok(p.inside > 0.66 && p.inside < 0.7);
 });
+test("auto usa a mediana exibida como barreira, nas duas direções", () => {
+  for (const drift of [-0.003, 0.003]) {
+    const auto = simulate(48020.55, null, 0.004, drift);
+    assert.equal(auto.goal, Number(auto.median.toFixed(2)));
+    const manual = simulate(48020.55, auto.goal, 0.004, drift);
+    assert.equal(auto.touch, manual.touch);
+    assert.ok(auto.touch > auto.finish && auto.touch <= 1);
+    assert.notEqual(auto.touch, auto.inside);
+  }
+  assert.equal(simulate(100, null, 0.0000001).touch, 1);
+});
