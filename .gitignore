@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env*
+*.tsbuildinfo
+next-env.d.ts
+*.tmp
+*.log
+.vercel/
+test-results/

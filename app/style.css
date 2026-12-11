@@ -1,0 +1,431 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+}
+body,
+h1,
+h2 {
+  margin: 0;
+}
+main {
+  --bg: #090b0e;
+  --panel: #101318;
+  --line: #292e35;
+  --ink: #e7eaf0;
+  --muted: #a1aab6;
+  --gold: #f4bd5a;
+  --ok: #70ceb1;
+  --mono: Consolas, "Courier New", monospace;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  font:
+    14px Arial,
+    sans-serif;
+}
+main.contrast {
+  --panel: #000;
+  --line: #69747f;
+  --ink: white;
+  --muted: #ddd;
+  --gold: #ffda66;
+}
+a,
+button,
+input {
+  color: inherit;
+  text-decoration: none;
+  font: inherit;
+}
+button,
+input {
+  border: none;
+  background: none;
+}
+button,
+a {
+  cursor: pointer;
+}
+button,
+header,
+h1,
+h2,
+form,
+.meta,
+.clock,
+.health,
+.filters,
+.credit,
+.credit a,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+button {
+  padding: 8px;
+  border-radius: 4px;
+  justify-content: center;
+}
+button:hover,
+a:hover {
+  color: var(--gold);
+  background: #ffffff08;
+}
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+header {
+  padding: 0 18px;
+  height: 60px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  gap: 20px;
+}
+h1 {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+h1 svg {
+  width: 31px;
+  height: 32px;
+}
+header strong {
+  font: bold 15px var(--mono);
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+.health,
+.clock,
+.meta,
+.credit,
+.checks,
+time,
+.row > div:last-child,
+aside,
+kbd,
+.tag {
+  font: 12px/1.45 var(--mono);
+}
+.health {
+  margin-left: auto;
+  gap: 16px;
+}
+.ok {
+  color: var(--ok);
+}
+.offline,
+.stale,
+.past,
+h1 svg,
+h2 svg,
+strong,
+form > svg,
+.filters b {
+  color: var(--gold);
+}
+.clock {
+  font-size: 15px;
+}
+small,
+.credit,
+.meta,
+.checks,
+.row > div:last-child,
+form span,
+button,
+.empty {
+  color: var(--muted);
+}
+.panels {
+  display: grid;
+  grid-template-columns: minmax(246px, 22fr) minmax(0, 55fr) minmax(262px, 23fr);
+  gap: 8px;
+  padding: 8px;
+  min-height: 0;
+  flex: 1;
+}
+section {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+h2 {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  height: 49px;
+  padding: 0 15px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+h2 .tag,
+.meta svg {
+  margin-left: auto;
+}
+.tag {
+  color: var(--gold);
+  background: #f1b54c13;
+  border: 1px solid #f1b54c35;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: bold;
+}
+.filters {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+}
+.filters button {
+  flex: 1;
+  font-size: 13px;
+  padding: 6px;
+}
+button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #f1b54c18;
+}
+.scroll {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #353c45 transparent;
+}
+.row,
+.outside {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.meta {
+  flex-wrap: wrap;
+}
+@media (min-width: 941px) {
+  section.active h2 {
+    box-shadow: inset 0 2px #c99a4a;
+  }
+}
+.next,
+.outside {
+  background: #f3b34309;
+  border-left: 3px solid var(--gold);
+  padding-left: 13px;
+}
+.outside {
+  line-height: 1.6;
+  color: var(--gold);
+}
+.title {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 7px 0;
+  font-weight: 500;
+}
+time {
+  color: #c0c9d5;
+}
+.row > div.past {
+  color: var(--gold);
+}
+.checks,
+.credit {
+  border-top: 1px solid var(--line);
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.checks {
+  flex-direction: column;
+  font-size: 11px;
+}
+.checks a {
+  font-size: 12px;
+}
+.credit {
+  justify-content: space-between;
+}
+.credit svg {
+  width: 13px;
+}
+.tradingview-widget-container,
+.empty {
+  flex: 1;
+  min-height: 0;
+}
+.tradingview-widget-container__widget {
+  height: 100%;
+}
+.empty {
+  padding: 20px;
+  line-height: 1.6;
+}
+.empty a {
+  color: var(--gold);
+}
+footer {
+  flex: none;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+form {
+  height: 54px;
+  padding: 0 14px;
+}
+form > svg {
+  width: 22px;
+  height: 22px;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  font: 16px var(--mono);
+  padding: 7px;
+  caret-color: var(--gold);
+}
+input::placeholder {
+  color: var(--muted);
+}
+form span {
+  font-size: 12px;
+}
+kbd,
+aside button {
+  padding: 3px 6px;
+  border: 1px solid #434952;
+  border-radius: 4px;
+  margin: 0 4px 0 10px;
+}
+form button:last-child {
+  background: var(--gold);
+  color: #17120b;
+  padding: 7px 13px;
+}
+aside {
+  padding: 11px 16px;
+  max-height: 24dvh;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+  color: var(--gold);
+}
+aside div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+aside button {
+  margin: 0;
+  color: var(--ink);
+}
+.close {
+  float: right;
+  border: 0;
+}
+nav {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .health,
+  form span {
+    display: none;
+  }
+  .clock {
+    margin-left: auto;
+  }
+}
+@media (max-width: 940px) {
+  header {
+    gap: 8px;
+    height: 50px;
+    padding: 0 9px;
+  }
+  h1 {
+    font-size: 15px;
+    gap: 4px;
+  }
+  h1 svg {
+    width: 23px;
+  }
+  header strong {
+    padding-left: 8px;
+    font-size: 13px;
+  }
+  .clock {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .clock svg {
+    display: none;
+  }
+  nav {
+    display: flex;
+    padding: 5px 8px 0;
+  }
+  nav button {
+    flex: 1;
+  }
+  .panels {
+    display: flex;
+    padding: 6px;
+  }
+  section {
+    display: none;
+    flex: 1;
+  }
+  section.active {
+    display: flex;
+  }
+  form {
+    padding: 0 6px;
+    gap: 3px;
+  }
+  form button svg {
+    display: none;
+  }
+  form button:last-child svg {
+    display: block;
+  }
+  .credit {
+    font-size: 11px;
+    padding: 8px;
+  }
+}
+@media (max-width: 480px) {
+  .clock small {
+    font-size: 0;
+  }
+  .clock small:after {
+    content: "BRT";
+    font-size: 11px;
+  }
+  header button {
+    padding: 4px;
+  }
+  .credit {
+    gap: 3px;
+  }
+  h2 {
+    height: 42px;
+  }
+}
+@media (max-width: 370px) {
+  header strong {
+    display: none;
+  }
+}
