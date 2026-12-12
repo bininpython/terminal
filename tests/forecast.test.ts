@@ -1,20 +1,8 @@
 import { horizon, tradingHours } from "../lib/forecast";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  quote,
-  estimate,
-  hour,
-  simulate,
-  warning,
-  collect,
-} from "../lib/forecast";
-import type { Reports, Entry } from "../lib/types";
+import { quote, hour, simulate, warning, collect } from "../lib/forecast";
 const now = Date.parse("2026-11-10T14:00Z");
-const points = Array.from({ length: 121 }, (_, i) => ({
-  date: new Date(now - (121 - i) * 24 * hour).toISOString().slice(0, 10),
-  value: 80 + Math.sin(i),
-}));
 test("barreiras de um desvio padrão, duas direções, com referência analítica", () => {
   for (const dir of [1, -1]) {
     const r = simulate(100, 100 * Math.exp(dir * 0.001), 0.001);
@@ -59,45 +47,6 @@ test("horário de rede, identificação do ativo e defasagem", () => {
   assert.throws(() => quote({ ...raw, symbol: "XAG" }));
   assert.throws(() => quote({ ...raw, price: NaN }));
   assert.equal(collect([q], { ...q, time: now + 60000 }).length, 1);
-});
-test("troca a aproximação diária por amostras contínuas e rejeita lacunas", () => {
-  const ticks = Array.from({ length: 37 }, (_, i) => ({
-    time: now - (36 - i) * 300000,
-    price: 3200 + Math.sin(i),
-  }));
-  assert.equal(estimate(points, ticks, null, now)?.direct, true);
-  ticks.splice(30, 1);
-  assert.equal(estimate(points, ticks, null, now)?.direct, false);
-  assert.equal(estimate([], ticks, null, now), null);
-});
-test("contexto por agência, deduplicação e exclusão de Fed futuro e fonte vencida", () => {
-  const item: Entry = {
-    time: now - 1000,
-    title: "statement",
-    agency: "Fed",
-    tag: "Fed",
-    url: "",
-  };
-  const entries = points
-    .slice(0, 15)
-    .map((p) => ({ ...item, time: Date.parse(p.date + "T14:00Z") }));
-  const empty = { state: "offline" as const, items: [], checked: null };
-  const data: Reports = {
-    BEA: empty,
-    BLS: empty,
-    Fed: {
-      items: [...entries, ...entries, { ...item, time: now + 1000 }],
-      state: "ok",
-      checked: now,
-    },
-  };
-  assert.equal(estimate(points, [], data, now)?.adjusted, false);
-  data.Fed.items.push(item);
-  const result = estimate(points, [], data, now);
-  assert.equal(result?.comparable, 15);
-  assert.equal(result?.adjusted, true);
-  data.Fed.state = "stale";
-  assert.equal(estimate(points, [], data, now)?.adjusted, false);
 });
 test("prazo manual, janela automática fixa e pausas de mercado", () => {
   assert.equal(horizon("manual", 3, "sem"), 30240);

@@ -1,7 +1,6 @@
 import { getVercelOidcToken } from "@vercel/oidc";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
-import type { Quote } from "./forecast";
 const endpoint =
   "https://gxmnvcnsegbysfqzwdgv.supabase.co/functions/v1/terminal-history";
 async function invoke(body: unknown) {
@@ -24,21 +23,19 @@ async function invoke(body: unknown) {
   }
   return res.json();
 }
-export async function history(): Promise<Quote[]> {
-  const rows = await invoke({ action: "history" }).catch(() => null);
-  if (!Array.isArray(rows)) return [];
-  const reduced: Quote[] = [];
-  const observations = rows
-    .reverse()
-    .map((r) => ({ price: r.price, time: Date.parse(r.observed_at) }))
-    .filter(
-      (q: Quote) =>
-        Number.isFinite(q.time) && Number.isFinite(q.price) && q.price > 0,
-    );
-  for (const q of observations)
-    if (!reduced.length || q.time - reduced.at(-1)!.time >= 270000)
-      reduced.push(q);
-  return reduced;
+export type Market = {
+  bars: [number, number, number, number][];
+  range: boolean;
+  factors: Record<string, { value: number; time: number; pct: number | null }>;
+  profile: { hour: number; v: number; n: number }[];
+  days: number;
+};
+/** Velas de 1 min (26 h), fatores macro e perfil intradiário do Supabase. */
+export async function market(
+  symbol: "XAUUSD" | "BTCUSD",
+): Promise<Market | null> {
+  const r = await invoke({ action: "market", symbol }).catch(() => null);
+  return r && Array.isArray(r.bars) && r.factors ? (r as Market) : null;
 }
 export async function archive(
   inputs: unknown,

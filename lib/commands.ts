@@ -12,6 +12,8 @@ export const commands = [
   "simular",
   "auto",
   "acertos",
+  "juros",
+  "fatores",
   "previsao",
   "previsão",
   "agenda hoje",

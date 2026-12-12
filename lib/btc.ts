@@ -39,10 +39,32 @@ export function candles(data: unknown, seconds: number, now: number) {
   }
   return [...points.values()].sort((a, b) => a.time - b.time);
 }
-export async function bitcoinData() {
+/** Velas de 1 minuto com máxima e mínima (fallback quando o Supabase falha). */
+export function minuteBars(data: unknown, now: number) {
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter(
+      (row): row is number[] =>
+        Array.isArray(row) &&
+        Number.isSafeInteger(row[0]) &&
+        row[0] % 60 === 0 &&
+        (row[0] + 60) * 1000 <= now &&
+        [row[1], row[2], row[4]].every((x) => Number.isFinite(x) && x > 0) &&
+        row[1] <= row[4] &&
+        row[4] <= row[2],
+    )
+    .map(([t, low, high, , close]) => ({
+      time: (t + 60) * 1000,
+      close,
+      high,
+      low,
+    }))
+    .sort((a, b) => a.time - b.time);
+}
+export async function bitcoinData(withBars = true) {
   const [daily, short] = await Promise.all([
     get("candles?granularity=86400", 900).catch(() => []),
-    get("candles?granularity=300", 45).catch(() => []),
+    withBars ? get("candles?granularity=60", 30).catch(() => []) : [],
   ]);
   const now = Date.now();
   return {
@@ -50,6 +72,6 @@ export async function bitcoinData() {
       date: new Date(p.time - 1).toISOString().slice(0, 10),
       value: p.price,
     })),
-    ticks: candles(short, 300, now).slice(-96),
+    bars: minuteBars(short, now),
   };
 }

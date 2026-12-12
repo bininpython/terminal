@@ -346,6 +346,10 @@ export default function Home() {
             select("Acertos");
             return "";
           }
+          if (cmd === "juros" || cmd === "fatores") {
+            select("Acertos");
+            return "Juros, Fed e volatilidade implícita · painel Acertos";
+          }
           if (cmd === "historico" || cmd === "histórico") {
             setProject("log");
             return "";

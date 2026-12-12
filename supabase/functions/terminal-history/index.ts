@@ -74,6 +74,10 @@ Deno.serve(async (req) => {
         await db("rpc/terminal_log_page", { who: viewer, symbol, kind, pg }),
       );
     }
+    if (action === "market") {
+      if (!["XAUUSD", "BTCUSD"].includes(symbol)) return reply({}, 400);
+      return reply(await db("rpc/terminal_market", { symbol }));
+    }
     if (action === "history")
       return reply(
         await db(
@@ -83,7 +87,7 @@ Deno.serve(async (req) => {
     if (!["draft", "save"].includes(action) || !inputs || !result)
       return reply({}, 400);
     const bytes = new TextEncoder().encode(JSON.stringify(inputs));
-    if (bytes.length > 600000) return reply({}, 413);
+    if (bytes.length > 200000) return reply({}, 413);
     const id = Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
       (b) => b.toString(16).padStart(2, "0"),
@@ -104,17 +108,16 @@ Deno.serve(async (req) => {
       });
       return reply({ draftId: idDraft });
     }
-    await db("terminal_inputs", { id, payload: inputs });
-    await db("terminal_runs", {
-      viewer: viewer ?? null,
-      asset: result.asset ?? "XAUUSD",
-      inputs_id: id,
-      ends_at: new Date(result.time + result.minutes * 60000).toISOString(),
-      mode: result.mode,
-      hypothetical: result.hypothetical,
-      result,
-    });
-    return reply({ saved: true });
+    if (viewer != null && !/^[a-f0-9]{64}$/.test(viewer)) return reply({}, 400);
+    // Grava entradas e execução numa transação; o Auto é único por ativo e minuto.
+    return reply(
+      await db("rpc/terminal_save", {
+        who: viewer ?? null,
+        hash: id,
+        inputs,
+        res: result,
+      }),
+    );
   } catch {
     return reply({}, 502);
   }

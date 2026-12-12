@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { units, type Quote, type simulate } from "../lib/forecast";
+import { units, type Quote } from "../lib/forecast";
+import type { Model, Outcome } from "../lib/quant/model";
 import {
   type Asset,
   type Panel,
@@ -10,6 +11,77 @@ import {
   numberInput,
 } from "../lib/display";
 import History from "./History";
+const brt = (t: number) => stamp(t);
+const pp = (v: number) => (100 * v).toFixed(2).replace(".", ",") + "%";
+/** Decomposição do cálculo: volatilidade, eventos, caudas e juros. */
+function Drivers({ r }: { r: Result }) {
+  const m = r.model;
+  if (!m || !r.out.q) return null;
+  const diff = m.diffusionVar / (m.diffusionVar + m.eventVar || 1);
+  return (
+    <details className="drivers">
+      <summary>Como o motor calculou</summary>
+      <dl>
+        <dt>Desvio no prazo</dt>
+        <dd>
+          {pp(m.sigma)} · {m.hours.toFixed(1).replace(".", ",")} h de mercado
+        </dd>
+        <dt>Faixa 5%–95%</dt>
+        <dd>
+          {usd(r.out.q[0])} a {usd(r.out.q[18])}
+        </dd>
+        <dt>Volatilidade recente</dt>
+        <dd>
+          {m.direct
+            ? pp(Math.sqrt(m.shortVar * 8760)) + " a.a. · " + m.estimator
+            : "sem velas recentes · âncora diária"}
+        </dd>
+        <dt>Âncora de longo prazo</dt>
+        <dd>
+          {pp(Math.sqrt(m.anchorVar * 8760))} a.a.
+          {m.implied
+            ? " · " +
+              m.implied.name +
+              " " +
+              m.implied.level.toFixed(1).replace(".", ",") +
+              (m.implied.pct !== null
+                ? " (p" + Math.round(100 * m.implied.pct) + ")"
+                : "")
+            : ""}
+        </dd>
+        <dt>Ajustes intradiários</dt>
+        <dd>
+          sazonalidade ×{m.seasonal.toFixed(2).replace(".", ",")} · reversão ×
+          {m.varianceRatio.toFixed(2).replace(".", ",")}
+        </dd>
+        <dt>Eventos no prazo</dt>
+        <dd>
+          {m.shocks.length
+            ? m.shocks
+                .map((e) => e.kind + " " + brt(e.time) + " (±" + pp(e.sd) + ")")
+                .join(" · ")
+            : "nenhum agendado"}
+          {m.shocks.length
+            ? " · " + Math.round(100 * (1 - diff)) + "% da variância"
+            : ""}
+        </dd>
+        <dt>Caudas</dt>
+        <dd>
+          {r.out.nu >= 200
+            ? "normal"
+            : "t de Student, ν = " + r.out.nu.toFixed(1).replace(".", ",")}
+        </dd>
+        <dt>Juros (carregamento)</dt>
+        <dd>
+          {m.carry.source === "nenhuma"
+            ? "sem taxa"
+            : m.carry.source + " " + pp(m.carry.rate) + " a.a."}{" "}
+          · a termo {usd(r.start * Math.exp(m.drift))}
+        </dd>
+      </dl>
+    </details>
+  );
+}
 type Result = {
   asset: Asset;
   mode: Panel;
@@ -17,7 +89,9 @@ type Result = {
   time: number;
   start: number;
   target: number;
-  out: ReturnType<typeof simulate>;
+  out: Outcome;
+  model?: Model;
+  session?: string;
   reason: string;
   saved: boolean;
   draftId?: string;
@@ -265,8 +339,13 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                     {usd(r.out.bandLow)} e {usd(r.out.bandHigh)}.
                   </p>
                 )}
+                {r.session && !r.reason && (
+                  <small>{r.session}: parte do prazo sem negociação.</small>
+                )}
+                <Drivers r={r} />
                 <small>
-                  Simulação · {asset === "BTCUSD" ? "Coinbase" : "Gold API"} ·{" "}
+                  Modelo quantitativo v6 ·{" "}
+                  {asset === "BTCUSD" ? "Coinbase" : "Gold API"} ·{" "}
                   {r.saved ? "Salva" : "Não salva"}
                 </small>
                 {!auto && (
