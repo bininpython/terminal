@@ -21,16 +21,33 @@ export type Row = {
   minutes: number;
 };
 type Log = { stats: Stat[]; count: number; items: Row[] };
-function score(s?: Stat) {
-  return s?.total
-    ? ((100 * s.hits) / s.total).toLocaleString("pt-BR", {
+/** Quantidade de acertos e erros, com a taxa ao lado. */
+export function tally(hits: number, total: number) {
+  const misses = total - hits;
+  return {
+    count:
+      hits +
+      (hits === 1 ? " acerto" : " acertos") +
+      " · " +
+      misses +
+      (misses === 1 ? " erro" : " erros"),
+    rate:
+      ((100 * hits) / total).toLocaleString("pt-BR", {
         maximumFractionDigits: 1,
       }) +
-        "% · " +
-        s.hits +
-        "/" +
-        s.total
-    : "Sem resultados";
+      "% de acerto em " +
+      total,
+  };
+}
+function Score({ s }: { s?: Stat }) {
+  if (!s?.total) return <b>Sem resultados</b>;
+  const t = tally(s.hits, s.total);
+  return (
+    <>
+      <b>{t.count}</b>
+      <small>{t.rate}</small>
+    </>
+  );
 }
 export default function History({ asset, now }: { asset: Asset; now: number }) {
   const [symbol, set] = useState<Asset>(asset),
@@ -105,11 +122,11 @@ export default function History({ asset, now }: { asset: Asset; now: number }) {
           <div className="score">
             <div>
               Acerto do terminal · Auto
-              <b>{score(log.stats.find((s) => s.mode === "auto"))}</b>
+              <Score s={log.stats.find((s) => s.mode === "auto")} />
             </div>
             <div>
               Seus alvos observados
-              <b>{score(log.stats.find((s) => s.mode === "manual"))}</b>
+              <Score s={log.stats.find((s) => s.mode === "manual")} />
             </div>
           </div>
           <details>

@@ -3,6 +3,7 @@ import { ListChecks } from "lucide-react";
 import { stamp, usd, type Asset } from "../lib/display";
 import ManualList from "./ManualList";
 import Macro from "./Macro";
+import { tally } from "./History";
 type Check = {
   ends_at: string;
   goal: number;
@@ -98,17 +99,10 @@ export function Board({ active, now }: { active: boolean; now: number }) {
             <div className="lineScore">
               <b>{r.asset}</b>
               <strong>
-                {r.total
-                  ? ((100 * r.hits) / r.total).toLocaleString("pt-BR", {
-                      maximumFractionDigits: 1,
-                    }) +
-                    "% · " +
-                    r.hits +
-                    "/" +
-                    r.total
-                  : "Sem apuração"}
+                {r.total ? tally(r.hits, r.total).count : "Sem apuração"}
               </strong>
             </div>
+            {r.total > 0 && <small>{tally(r.hits, r.total).rate}</small>}
             {r.next && (
               <small>
                 ◷ {r.pending} pendente{r.pending > 1 ? "s" : ""} ·{" "}

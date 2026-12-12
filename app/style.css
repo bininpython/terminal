@@ -1207,3 +1207,9 @@ button:disabled {
 .drivers dl {
   margin-top: 8px;
 }
+.score small {
+  display: block;
+  margin-top: 3px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
