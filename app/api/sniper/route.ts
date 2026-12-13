@@ -1,5 +1,5 @@
 import { archive, sniperBoard, viewer } from "../../../lib/archive";
-import { ohlc } from "../../../lib/btc";
+import { candles } from "../../../lib/candles";
 import { inputsOf, loadContext, runModel } from "../../../lib/engine";
 import { readJson } from "../../../lib/request";
 import {
@@ -12,10 +12,8 @@ import {
   DEFAULT_COST,
   FRAMES,
   plan,
-  resample,
   type Frame,
 } from "../../../lib/quant/sniper";
-import type { Candle } from "../../../lib/quant/vol";
 export const dynamic = "force-dynamic";
 // Cálculo pesado: grade de 64 combinações de take/stop com barreira dupla.
 export const maxDuration = 30;
@@ -30,33 +28,6 @@ export async function GET() {
         headers: { "Cache-Control": "public, max-age=0, s-maxage=10" },
       })
     : error("Sem conexão com o histórico", 503);
-}
-/** Velas do tempo gráfico: Coinbase para BTC; ouro a partir das amostras do Supabase. */
-async function candles(
-  asset: Asset,
-  frame: Frame,
-  oneMinute: { time: number; close: number; high: number; low: number }[],
-): Promise<Candle[]> {
-  const seconds = FRAMES[frame];
-  if (asset === "BTCUSD") {
-    try {
-      if (frame === "4h") return resample(await ohlc(3600), 14400, 4);
-      return await ohlc(seconds as 60 | 300 | 900 | 3600);
-    } catch {
-      /* cai para as velas do Supabase */
-    }
-  }
-  if (seconds > 900) return [];
-  const minute: Candle[] = oneMinute.map((b, i) => ({
-    time: b.time,
-    open: i ? oneMinute[i - 1].close : b.close,
-    close: b.close,
-    high: Math.max(b.high, i ? oneMinute[i - 1].close : b.close),
-    low: Math.min(b.low, i ? oneMinute[i - 1].close : b.close),
-  }));
-  return seconds === 60
-    ? minute
-    : resample(minute, seconds, Math.ceil((seconds / 60) * 0.6));
 }
 type Scan = {
   frame: Frame;
@@ -176,9 +147,17 @@ export async function POST(request: Request) {
     {
       ...result,
       saved,
-      candles: c
-        .slice(-120)
-        .map((x) => [x.time, x.open, x.high, x.low, x.close]),
+      // Velas fechadas + vela em formação terminando no preço de entrada.
+      candles: [
+        ...c.slice(-119).map((x) => [x.time, x.open, x.high, x.low, x.close]),
+        [
+          c.at(-1)!.time + FRAMES[frame] * 1000,
+          c.at(-1)!.close,
+          Math.max(c.at(-1)!.close, start),
+          Math.min(c.at(-1)!.close, start),
+          start,
+        ],
+      ],
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

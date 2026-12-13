@@ -320,6 +320,7 @@ export default function Home() {
             overlay={
               operation && operation.asset === asset && showOperation ? (
                 <SniperOverlay
+                  key={operation.time}
                   plan={operation}
                   now={offline ? 0 : now}
                   close={() => setShowOperation(false)}

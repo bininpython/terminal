@@ -1,20 +1,39 @@
 import { useEffect, useRef } from "react";
-import type { IChartApi, IPriceLine, ISeriesApi } from "lightweight-charts";
+import type { IChartApi, ISeriesApi } from "lightweight-charts";
 
+type Candles = [number, number, number, number, number][];
 type Props = {
-  candles: [number, number, number, number, number][];
+  candles: Candles;
   entry: number;
   take: number | null;
   stop: number | null;
   /** Fim do prazo (ms), marcado por um segmento pontilhado. */
   until: number;
-  /** Preço ao vivo (linha "Agora"). */
+  /** Preço ao vivo: move a vela atual. */
   live?: number | null;
   tall?: boolean;
 };
+type Bar = {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  step: number;
+};
+const stepOf = (c: Candles) => (c.length > 1 ? c[1][0] - c[0][0] : 60000);
+const brt = (t: number, withDay = false) =>
+  new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    ...(withDay ? { day: "2-digit" } : {}),
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(t * 1000);
+
 /**
  * Gráfico próprio (Lightweight Charts, Apache-2.0) com as velas do tempo
  * gráfico e as linhas de entrada, take e stop projetadas pelo Sniper.
+ * As velas chegam pela prop `candles` (atualizada periodicamente) e o preço
+ * ao vivo move a vela em formação.
  */
 export default function SniperChart({
   candles,
@@ -27,12 +46,13 @@ export default function SniperChart({
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const series = useRef<ISeriesApi<"Candlestick"> | null>(null);
-  const liveLine = useRef<IPriceLine | null>(null);
-  const livePrice = useRef<number | null | undefined>(live);
-  livePrice.current = live;
+  const bar = useRef<Bar | null>(null);
+  const dataRef = useRef<Candles>(candles);
+  const liveRef = useRef<number | null | undefined>(null);
+  // Cria o gráfico e as linhas da operação.
   useEffect(() => {
     const el = host.current;
-    if (!el || !candles.length) return;
+    if (!el) return;
     let disposed = false;
     let chart: IChartApi | null = null;
     import("lightweight-charts").then(
@@ -53,23 +73,11 @@ export default function SniperChart({
             timeVisible: true,
             secondsVisible: false,
             rightOffset: 18,
-            // Marcas do eixo em horário de Brasília.
-            tickMarkFormatter: (t: number) =>
-              new Intl.DateTimeFormat("pt-BR", {
-                timeZone: "America/Sao_Paulo",
-                hour: "2-digit",
-                minute: "2-digit",
-              }).format(t * 1000),
+            tickMarkFormatter: (t: number) => brt(t),
           },
           localization: {
             locale: "pt-BR",
-            timeFormatter: (t: number) =>
-              new Intl.DateTimeFormat("pt-BR", {
-                timeZone: "America/Sao_Paulo",
-                day: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-              }).format(t * 1000),
+            timeFormatter: (t: number) => brt(t, true),
           },
         });
         const s = chart.addSeries(CandlestickSeries, {
@@ -78,19 +86,9 @@ export default function SniperChart({
           borderVisible: false,
           wickUpColor: "#70ceb1",
           wickDownColor: "#e0656b",
+          title: "Agora",
         });
         series.current = s;
-        // A vela é exibida pelo início (o servidor envia o fechamento).
-        const step = candles.length > 1 ? candles[1][0] - candles[0][0] : 60000;
-        s.setData(
-          candles.map(([t, open, high, low, close]) => ({
-            time: ((t - step) / 1000) as never,
-            open,
-            high,
-            low,
-            close,
-          })),
-        );
         const line = (
           price: number,
           color: string,
@@ -108,53 +106,44 @@ export default function SniperChart({
         line(entry, "#f4bd5a", "Entrada", LineStyle.Dashed);
         if (take !== null) line(take, "#70ceb1", "Take");
         if (stop !== null) line(stop, "#e0656b", "Stop");
-        const last = candles.at(-1)![0];
-        if (until > last) {
-          const horizon = chart.addSeries(LineSeries, {
-            color: "rgba(244,189,90,.5)",
-            lineWidth: 1,
-            lineStyle: LineStyle.Dotted,
-            priceLineVisible: false,
-            lastValueVisible: false,
-          });
-          horizon.setData([
-            { time: ((last - step) / 1000) as never, value: entry },
-            { time: (until / 1000) as never, value: entry },
-          ]);
+        load(s, bar, dataRef.current, liveRef.current);
+        // Prazo: segmento pontilhado no preço de entrada até o vencimento.
+        const data = dataRef.current;
+        if (data.length) {
+          const last = data.at(-1)![0] - stepOf(data);
+          if (until > last) {
+            const horizon = chart.addSeries(LineSeries, {
+              color: "rgba(244,189,90,.5)",
+              lineWidth: 1,
+              lineStyle: LineStyle.Dotted,
+              priceLineVisible: false,
+              lastValueVisible: false,
+            });
+            horizon.setData([
+              { time: (last / 1000) as never, value: entry },
+              { time: (until / 1000) as never, value: entry },
+            ]);
+          }
         }
         chart.timeScale().fitContent();
-        if (livePrice.current)
-          liveLine.current = s.createPriceLine({
-            price: livePrice.current,
-            color: "#e7eaf0",
-            lineWidth: 1,
-            lineStyle: LineStyle.Dotted,
-            axisLabelVisible: true,
-            title: "Agora",
-          });
       },
     );
     return () => {
       disposed = true;
       series.current = null;
-      liveLine.current = null;
+      bar.current = null;
       chart?.remove();
     };
-  }, [candles, entry, take, stop, until]);
-  // Atualiza só a linha do preço ao vivo, sem recriar o gráfico.
+  }, [entry, take, stop, until]);
+  // Velas novas: troca os dados sem recriar o gráfico.
   useEffect(() => {
-    const s = series.current;
-    if (!s || !live) return;
-    if (liveLine.current) liveLine.current.applyOptions({ price: live });
-    else
-      liveLine.current = s.createPriceLine({
-        price: live,
-        color: "#e7eaf0",
-        lineWidth: 1,
-        lineStyle: 1,
-        axisLabelVisible: true,
-        title: "Agora",
-      });
+    dataRef.current = candles;
+    load(series.current, bar, candles, liveRef.current);
+  }, [candles]);
+  // Preço ao vivo: move a vela em formação.
+  useEffect(() => {
+    liveRef.current = live;
+    if (live) applyLive(series.current, bar.current, live);
   }, [live]);
   return (
     <div
@@ -163,4 +152,49 @@ export default function SniperChart({
       aria-label="Gráfico com entrada, take e stop"
     />
   );
+}
+
+/** Carrega as velas (exibidas pelo horário de abertura) e reaplica o preço atual. */
+function load(
+  s: ISeriesApi<"Candlestick"> | null,
+  bar: { current: Bar | null },
+  data: Candles,
+  live: number | null | undefined,
+) {
+  if (!s || !data.length) return;
+  const step = stepOf(data);
+  s.setData(
+    data.map(([t, open, high, low, close]) => ({
+      time: ((t - step) / 1000) as never,
+      open,
+      high,
+      low,
+      close,
+    })),
+  );
+  const [t, open, high, low] = data.at(-1)!;
+  bar.current = { time: t - step, open, high, low, step };
+  if (live) applyLive(s, bar.current, live);
+}
+
+function applyLive(
+  s: ISeriesApi<"Candlestick"> | null,
+  b: Bar | null,
+  live: number,
+) {
+  if (!s || !b) return;
+  // Passou o fim da vela: abre a próxima a partir do preço atual.
+  while (Date.now() >= b.time + b.step && b.step > 0) {
+    b.time += b.step;
+    b.open = b.high = b.low = live;
+  }
+  b.high = Math.max(b.high, live);
+  b.low = Math.min(b.low, live);
+  s.update({
+    time: (b.time / 1000) as never,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: live,
+  });
 }

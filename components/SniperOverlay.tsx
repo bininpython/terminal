@@ -20,6 +20,7 @@ export default function SniperOverlay({
 }) {
   const [live, setLive] = useState<number | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
+  const [candles, setCandles] = useState(plan.candles);
   const ends = plan.time + plan.minutes * 60000;
   useEffect(() => {
     let alive = true;
@@ -46,14 +47,27 @@ export default function SniperOverlay({
         if (alive && item) setStatus(item);
       } catch {}
     }
+    // Velas novas do tempo gráfico (o gráfico não fica parado).
+    async function bars() {
+      try {
+        const r = await fetch(
+          "/api/velas?asset=" + plan.asset + "&frame=" + plan.frame,
+          { cache: "no-store" },
+        );
+        const j = await r.json();
+        if (alive && Array.isArray(j) && j.length) setCandles(j);
+      } catch {}
+    }
     price();
     check();
-    const a = setInterval(price, 10000),
-      b = setInterval(check, 30000);
+    const a = setInterval(price, 5000),
+      b = setInterval(check, 30000),
+      c = setInterval(bars, 30000);
     return () => {
       alive = false;
       clearInterval(a);
       clearInterval(b);
+      clearInterval(c);
     };
   }, [plan]);
   const t = plan.out?.trade;
@@ -121,7 +135,7 @@ export default function SniperOverlay({
         </div>
       </div>
       <SniperChart
-        candles={plan.candles}
+        candles={candles}
         entry={plan.start}
         take={plan.target}
         stop={plan.stop}

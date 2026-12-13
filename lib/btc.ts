@@ -85,7 +85,8 @@ export async function ohlc(granularity: 60 | 300 | 900 | 3600 | 21600 | 86400) {
       (row): row is number[] =>
         Array.isArray(row) &&
         Number.isSafeInteger(row[0]) &&
-        (row[0] + granularity) * 1000 <= now &&
+        // A Coinbase leva alguns segundos para consolidar a vela recém-fechada.
+        (row[0] + granularity) * 1000 <= now - 30000 &&
         [row[1], row[2], row[3], row[4]].every(
           (x) => Number.isFinite(x) && x > 0,
         ) &&
