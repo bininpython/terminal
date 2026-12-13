@@ -5,6 +5,8 @@ import type { Trade } from "../lib/quant/barrier";
 import TradeBox from "./TradeBox";
 import SniperChart from "./SniperChart";
 import History from "./History";
+import SniperOpen from "./SniperOpen";
+import SniperBoard from "./SniperBoard";
 
 const FRAMES = ["melhor", "1m", "5m", "15m", "1h", "4h"] as const;
 type Frame = (typeof FRAMES)[number];
@@ -22,7 +24,7 @@ export type SniperResult = {
   why: string;
   saved: boolean;
   sigma: number;
-  out: { trade: Trade; touch: number } | null;
+  out: { trade: Trade & { hours?: number }; touch: number } | null;
   plan: {
     features: {
       mom: number;
@@ -37,6 +39,9 @@ export type SniperResult = {
   } | null;
   model: { shocks: { kind: string; time: number }[] };
   candles: [number, number, number, number, number][];
+  /** Operação sem prazo (encerra só no take ou no stop). */
+  open?: boolean;
+  scale?: number;
   scan?: {
     frame: string;
     decision: string;
@@ -72,7 +77,7 @@ export default function Sniper({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [r, setResult] = useState<SniperResult | null>(null);
-  const [tab, setTab] = useState<"plan" | "list">("plan");
+  const [tab, setTab] = useState<"plan" | "open" | "list" | "board">("plan");
   useEffect(() => {
     const el = dialog.current!;
     if (open) {
@@ -86,9 +91,7 @@ export default function Sniper({
     setError("");
     setResult(null);
     try {
-      const c = cost.trim()
-        ? Number(cost.replace(",", ".")) / 100
-        : undefined;
+      const c = cost.trim() ? Number(cost.replace(",", ".")) / 100 : undefined;
       const res = await fetch("/api/sniper", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -126,22 +129,37 @@ export default function Sniper({
       </h2>
       <div className="bodyForecast">
         <div className="segmented" role="tablist">
-          <button
-            role="tab"
-            aria-selected={tab === "plan"}
-            onClick={() => setTab("plan")}
-          >
-            Operação
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === "list"}
-            onClick={() => setTab("list")}
-          >
-            Checklist Sniper
-          </button>
+          {(
+            [
+              ["plan", "Operação"],
+              ["open", "Abertas"],
+              ["list", "Histórico"],
+              ["board", "Placar"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        {tab === "list" ? (
+        {tab === "open" ? (
+          <SniperOpen
+            now={now}
+            show={(p) => {
+              onPlan(p);
+              close();
+            }}
+          />
+        ) : tab === "board" ? (
+          <div className="board">
+            <SniperBoard />
+          </div>
+        ) : tab === "list" ? (
           <History now={now} asset={asset} kind="sniper" />
         ) : (
           <>
@@ -174,8 +192,10 @@ export default function Sniper({
                 />
               </label>
               <small>
-                Prazo de 15 velas. Testa compra e venda com 64 combinações de
-                take e stop em cada tempo gráfico. Melhor avalia todos.
+                Sem prazo: a operação termina no take ou no stop. A volatilidade
+                usa a escala de 15 velas. Testa compra e venda com 64
+                combinações de take e stop em cada tempo gráfico; Melhor avalia
+                todos.
               </small>
             </details>
             {busy && (
@@ -196,9 +216,7 @@ export default function Sniper({
                         : "SEM ENTRADA"}
                   </strong>
                   {r.grade && (
-                    <b className={"grade g" + r.grade}>
-                      {GRADE_TEXT[r.grade]}
-                    </b>
+                    <b className={"grade g" + r.grade}>{GRADE_TEXT[r.grade]}</b>
                   )}
                   <span>{r.why}</span>
                 </div>
@@ -214,7 +232,7 @@ export default function Sniper({
                       Stop<b>{usd(r.stop)}</b>
                     </div>
                     <div>
-                      Prazo<b>{stamp(ends)}</b>
+                      Prazo<b>Sem prazo</b>
                     </div>
                   </div>
                 )}
@@ -224,11 +242,11 @@ export default function Sniper({
                     entry={r.start}
                     take={r.target}
                     stop={r.stop}
-                    until={ends}
+                    until={r.open ? 0 : ends}
                   />
                 )}
                 <small>
-                  {r.frame} · 15 velas ·{" "}
+                  {r.frame} · encerra só no take ou no stop ·{" "}
                   {r.saved
                     ? "✓ Salvo no checklist Sniper e marcado no gráfico principal"
                     : "Não salvo"}
@@ -275,8 +293,8 @@ export default function Sniper({
                       <dd>{n2(f.score)}</dd>
                       <dt>Força aprendida (IC)</dt>
                       <dd>
-                        {n2(r.plan.ic.ic)} usada · {n2(r.plan.ic.raw)} medida
-                        em ≈ {Math.round(r.plan.ic.independent)} janelas
+                        {n2(r.plan.ic.ic)} usada · {n2(r.plan.ic.raw)} medida em
+                        ≈ {Math.round(r.plan.ic.independent)} janelas
                       </dd>
                       <dt>Tendência projetada</dt>
                       <dd>

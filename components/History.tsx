@@ -139,19 +139,20 @@ export default function History({
           <option>XAUUSD</option>
           <option>BTCUSD</option>
         </select>
-        <select
-          aria-label="Modo do histórico"
-          value={kind}
-          onChange={(e) => {
-            reset();
-            filter(e.target.value);
-          }}
-        >
-          <option value="all">Todos os modos</option>
-          <option value="auto">Auto 30 min</option>
-          <option value="manual">Manual</option>
-          <option value="sniper">Sniper</option>
-        </select>
+        {initial !== "sniper" && (
+          <select
+            aria-label="Modo do histórico"
+            value={kind}
+            onChange={(e) => {
+              reset();
+              filter(e.target.value);
+            }}
+          >
+            <option value="all">Todos os modos</option>
+            <option value="auto">Auto 30 min</option>
+            <option value="manual">Manual</option>
+          </select>
+        )}
       </div>
       <Excel mode={kind} />
       {error ? (

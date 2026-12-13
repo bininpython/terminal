@@ -2,11 +2,7 @@ import { archive, sniperBoard, viewer } from "../../../lib/archive";
 import { candles } from "../../../lib/candles";
 import { inputsOf, loadContext, runModel } from "../../../lib/engine";
 import { readJson } from "../../../lib/request";
-import {
-  distribution,
-  MODEL_VERSION,
-  type Asset,
-} from "../../../lib/quant/model";
+import { MODEL_VERSION, type Asset } from "../../../lib/quant/model";
 import {
   BARS_AHEAD,
   DEFAULT_COST,
@@ -15,6 +11,8 @@ import {
   type Frame,
 } from "../../../lib/quant/sniper";
 export const dynamic = "force-dynamic";
+/** Limite técnico de uma operação sem prazo (30 dias). */
+const OPEN_LIMIT = 43200;
 // Cálculo pesado: grade de 64 combinações de take/stop com barreira dupla.
 export const maxDuration = 30;
 function error(message: string, status = 400) {
@@ -65,7 +63,15 @@ export async function POST(request: Request) {
     if (c.length < 60) return null;
     const p = run.reason
       ? null
-      : plan(start, c, run.m.sigma, run.m.drift, cost, run.m.shocks);
+      : plan(
+          start,
+          c,
+          run.m.sigma,
+          run.m.drift,
+          cost,
+          run.m.shocks,
+          run.m.hours,
+        );
     return { frame, minutes, c, p, ...run, m: run.m };
   }
   const frames: Frame[] =
@@ -105,7 +111,10 @@ export async function POST(request: Request) {
     asset,
     mode: "sniper" as const,
     time: ctx.time,
-    minutes,
+    // Sem prazo: termina no take ou no stop. 30 dias é só o limite técnico.
+    minutes: OPEN_LIMIT,
+    open: true,
+    scale: minutes,
     frame,
     tf: frame,
     scanned: choice === "melhor",
@@ -133,10 +142,7 @@ export async function POST(request: Request) {
     scan,
     out:
       entry && entry.trade && entry.take
-        ? {
-            ...distribution(start, entry.take, m.sigma, m.m, m.nu),
-            trade: entry.trade,
-          }
+        ? { touch: entry.trade.takeFirst, trade: entry.trade }
         : null,
   };
   // Toda operação vai para o checklist Sniper e para o placar, com a nota.

@@ -101,14 +101,14 @@ O campo **Stop (opcional)** transforma o alvo em uma operação: compra quando o
 
 ### Modo Sniper (experimental)
 
-Botão **Sniper** ou comando `sniper`. Escolha o tempo gráfico (1m, 5m, 15m, 1h ou 4h) ou **Melhor**, que avalia todos, e o custo de ida e volta. O padrão é 0,04% no BTC e 0,01% no ouro. O prazo é de 15 velas.
+Botão **Sniper** ou comando `sniper`. Escolha o tempo gráfico (1m, 5m, 15m, 1h ou 4h) ou **Melhor**, que avalia todos. O custo de ida e volta fica em Ajustes, com padrão de 0,04% no BTC e 0,01% no ouro. **A operação não tem prazo: termina só no take ou no stop.** A probabilidade usa a fórmula fechada da barreira dupla sem prazo, P = (1 − e^{2θb}) / (e^{−2θa} − e^{2θb}) com θ = μ/σ², ou b/(a+b) sem tendência. O tempo médio até a saída vem de E[X_τ] = μ·E[τ]. A volatilidade usa a escala de 15 velas, e 30 dias é só um limite técnico no banco.
 
 1. **Sinal** (`lib/quant/sniper.ts`): momentum de 12 velas e desvio da EMA de 20, ponderados pelo regime da razão de variâncias (tendência quando VR > 1, reversão quando VR < 1).
 2. **Força aprendida**: a correlação (IC) entre o sinal e o retorno das 15 velas seguintes no histórico recente, encolhida para zero com peso de 50 janelas independentes. Sem evidência, IC ≈ 0.
 3. **Busca**: compra e venda × 64 combinações de take e stop (0,25σ a 2σ) pela barreira dupla. Exige chance de take de pelo menos 45% e relação ganho : perda entre 1 : 2 e 3 : 1, e escolhe a maior expectativa líquida de custos por R.
 4. **Filtros**: FOMC, CPI ou emprego dentro do prazo, mercado fechado ou expectativa ≤ 0 resultam em **Sem entrada**.
 
-O resultado aparece num gráfico próprio (Lightweight Charts, Apache-2.0) com entrada, take, stop e prazo. Toda entrada vai para o **Checklist Sniper** deste navegador e para o placar público em R, líquido de custos, com no máximo uma por navegador, ativo e minuto. O BTC usa velas da Coinbase. O ouro usa as amostras de 1 minuto do Supabase, apenas até 15m. O sinal não tem vantagem comprovada: o placar em R é a medida real.
+Toda operação recebe uma nota: A (expectativa positiva), B (positiva, com evento no prazo de escala) ou C (sinal fraco). O resultado aparece num gráfico próprio (Lightweight Charts, Apache-2.0) com entrada, take e stop. O gráfico também ocupa o painel principal até a saída, com velas novas a cada 30 s e a vela atual a cada 5 s. A janela do Sniper é separada do resto do terminal, com as abas Operação, Abertas, Histórico e Placar. Toda operação vai para o **Checklist Sniper** deste navegador e para o placar público em R, líquido de custos, com no máximo uma por navegador, ativo e minuto. O BTC usa velas da Coinbase. O ouro usa as amostras de 1 minuto do Supabase, apenas até 15m. O sinal não tem vantagem comprovada: o placar em R é a medida real.
 
 ### Supabase Terminal
 

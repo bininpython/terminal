@@ -173,3 +173,69 @@ export function trade(
     expectedR: expected / loss,
   };
 }
+
+/**
+ * Operação sem prazo: termina só no take ou no stop.
+ * Para o log-preço com tendência μ e variância σ² por unidade de tempo
+ * (aqui, por "escala" de `hours` horas, com m e s do modelo), a chance de
+ * tocar a barreira superior a > 0 antes da inferior −b é
+ *   P = (1 − e^{−2θb}) / (e^{2θa} − e^{−2θb}) · e^{2θa}  com θ = μ/σ²,
+ * e P = b / (a + b) sem tendência. O tempo médio até a saída vem de
+ * E[X_τ] = μ·E[τ] (ou a·b/σ² sem tendência).
+ */
+export function openTrade(
+  start: number,
+  take: number,
+  stop: number,
+  s: number,
+  m: number,
+  /** Horas de mercado que correspondem a (s, m). */
+  hours: number,
+): Trade & { hours: number } {
+  if (
+    ![start, take, stop, s, hours].every((x) => Number.isFinite(x) && x > 0) ||
+    !Number.isFinite(m)
+  )
+    throw Error("Parâmetros inválidos");
+  const dir = take > start ? 1 : -1;
+  if ((stop - start) * dir >= 0 || take === start)
+    throw Error("Take e stop precisam ficar em lados opostos do preço");
+  const a = Math.abs(Math.log(take / start)),
+    b = Math.abs(Math.log(stop / start));
+  const mu = dir * m,
+    v = s * s;
+  const theta = mu / v;
+  let p: number;
+  if (Math.abs(theta * (a + b)) < 1e-9) p = b / (a + b);
+  else {
+    // Forma estável: P = (1 − e^{2θb}) / (e^{−2θa} − e^{2θb}).
+    const ea = Math.exp(-2 * theta * a),
+      eb = Math.exp(2 * theta * b);
+    p = (1 - eb) / (ea - eb);
+  }
+  p = Math.min(1, Math.max(0, p));
+  // Tempo médio em unidades da escala, convertido em horas.
+  const units =
+    Math.abs(mu) * (a + b) < 1e-9 * v
+      ? (a * b) / v
+      : (a * p - b * (1 - p)) / mu;
+  const gain = Math.abs(take - start),
+    loss = Math.abs(start - stop);
+  const expected = p * gain - (1 - p) * loss;
+  return {
+    side: dir > 0 ? "compra" : "venda",
+    take,
+    stop,
+    takeFirst: p,
+    stopFirst: 1 - p,
+    neither: 0,
+    profit: p,
+    gain,
+    loss,
+    reward: gain / loss,
+    breakeven: loss / (gain + loss),
+    expected,
+    expectedR: expected / loss,
+    hours: Math.max(0, units) * hours,
+  };
+}

@@ -11,13 +11,13 @@
  *    número de janelas independentes. Sem evidência, IC ≈ 0 e não há entrada.
  * 3. Tendência projetada μ = IC · sinal · σ do prazo (modelo v6), mais juros.
  * 4. Otimização: compra e venda × grade de take e stop (múltiplos de σ) com a barreira
- *    dupla, maximizando a expectativa líquida de custos por unidade de risco,
+ *    dupla sem prazo (a operação só termina no take ou no stop), maximizando a expectativa líquida de custos por unidade de risco,
  *    com chance de take de pelo menos 45% e ganho/perda entre 1:2 e 3:1.
  *    Sempre devolve a melhor operação.
  * 5. Nota: A (expectativa positiva), B (positiva com FOMC/CPI/emprego no prazo)
  *    ou C (sinal fraco: expectativa ≤ 0 após custos).
  */
-import { trade, type Trade } from "./barrier";
+import { openTrade, type Trade } from "./barrier";
 import { varianceRatio, type Candle } from "./vol";
 import type { Shock } from "./events";
 
@@ -143,7 +143,7 @@ export type Plan = {
   why: string;
   take: number | null;
   stop: number | null;
-  trade: Trade | null;
+  trade: (Trade & { hours: number }) | null;
   /** Melhor candidato avaliado, mesmo quando a decisão é não entrar. */
   candidate: (Trade & { net: number; netR: number }) | null;
   features: Features | null;
@@ -163,6 +163,8 @@ export function plan(
   carry: number,
   cost: number,
   shocks: Shock[],
+  /** Horas de mercado que correspondem a σ (escala de 15 velas). */
+  hours = 1,
 ): Plan {
   const feats = signals(c);
   const f = feats.at(-1) ?? null;
@@ -193,7 +195,7 @@ export function plan(
       for (const st of mults) {
         const take = start * Math.exp(dir * tk * s),
           stop = start * Math.exp(-dir * st * s);
-        const t = trade(start, take, stop, s, m, true);
+        const t = openTrade(start, take, stop, s, m, hours);
         evaluated++;
         const net = t.expected - cost * start;
         const netR = net / t.loss;
@@ -233,7 +235,7 @@ export function plan(
           : "Sinal fraco: expectativa não cobre o custo";
   const take = Number(best.take.toFixed(2)),
     stop = Number(best.stop.toFixed(2));
-  const final = trade(start, take, stop, s, m);
+  const final = openTrade(start, take, stop, s, m, hours);
   return {
     ...base,
     decision: side > 0 ? "compra" : "venda",

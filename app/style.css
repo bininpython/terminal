@@ -1454,3 +1454,31 @@ button:disabled {
 .levels.compact {
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
 }
+.openList {
+  display: grid;
+  gap: 10px;
+}
+.openItem {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: var(--bg);
+  border-left: 3px solid var(--gold);
+}
+.openHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font: 13px var(--mono);
+}
+.openHead .compra {
+  color: var(--ok);
+}
+.openHead .venda {
+  color: #e0656b;
+}
+.openItem button {
+  justify-self: start;
+  color: var(--gold);
+}

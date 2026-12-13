@@ -60,6 +60,7 @@ export default function SniperOverlay({
     }
     price();
     check();
+    if (!plan.candles.length) bars();
     const a = setInterval(price, 5000),
       b = setInterval(check, 30000),
       c = setInterval(bars, 30000);
@@ -78,15 +79,21 @@ export default function SniperOverlay({
       : status.state === "miss"
         ? status.exit_kind === "stop"
           ? "✕ Stop atingido"
-          : "◷ Prazo encerrado sem take"
-        : status.state === "pending"
-          ? !now || now < ends
-            ? "◷ Em andamento" +
-              (now ? " · faltam " + duration(ends - now) : "")
-            : "Prazo encerrado · conferindo"
-          : status.state === "unknown"
-            ? "Sem dados suficientes"
-            : "Hipótese";
+          : plan.open
+            ? "◷ Limite técnico de 30 dias"
+            : "◷ Prazo encerrado sem take"
+        : status.state === "pending" && plan.open
+          ? "◷ Aberta" +
+            (now ? " há " + duration(now - plan.time) : "") +
+            " · encerra no take ou no stop"
+          : status.state === "pending"
+            ? !now || now < ends
+              ? "◷ Em andamento" +
+                (now ? " · faltam " + duration(ends - now) : "")
+              : "Prazo encerrado · conferindo"
+            : status.state === "unknown"
+              ? "Sem dados suficientes"
+              : "Hipótese";
   const dir = plan.decision === "compra" ? 1 : -1;
   const pnl = live ? dir * (live - plan.start) : null;
   return (
@@ -131,7 +138,8 @@ export default function SniperOverlay({
           Take antes do stop<b>{t ? percent(t.takeFirst) : "—"}</b>
         </div>
         <div>
-          Até<b>{stamp(ends)}</b>
+          {plan.open ? "Prazo" : "Até"}
+          <b>{plan.open ? "Sem prazo" : stamp(ends)}</b>
         </div>
       </div>
       <SniperChart
@@ -139,7 +147,7 @@ export default function SniperOverlay({
         entry={plan.start}
         take={plan.target}
         stop={plan.stop}
-        until={ends}
+        until={plan.open ? 0 : ends}
         live={live}
         tall
       />

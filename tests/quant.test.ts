@@ -332,3 +332,15 @@ test("Sniper: sem vantagem não entra; tendência persistente vira compra", asyn
   ]);
   assert.equal(event.grade, "B");
 });
+
+test("operação sem prazo: fórmula fechada bate com a barreira dupla de prazo longo", async () => {
+  const { openTrade, trade } = await import("../lib/quant/barrier");
+  const o = openTrade(100, 101, 99, 0.01, 0.002, 1);
+  const f = trade(100, 101, 99, 0.1, 0.2);
+  assert.ok(Math.abs(o.takeFirst - f.takeFirst) < 2e-3);
+  assert.equal(o.neither, 0);
+  const flat = openTrade(100, 100 * Math.exp(0.02), 100 * Math.exp(-0.06), 0.01, 0, 2);
+  assert.ok(Math.abs(flat.takeFirst - 0.75) < 1e-9);
+  // Sem tendência: E[τ] = a·b/σ² unidades da escala.
+  assert.ok(Math.abs(flat.hours - ((0.02 * 0.06) / 0.0001) * 2) < 1e-6);
+});
