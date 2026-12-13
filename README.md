@@ -105,7 +105,7 @@ Botão **Sniper** ou comando `sniper`. Escolha o tempo gráfico (1m, 5m, 15m, 1h
 
 1. **Sinal** (`lib/quant/sniper.ts`): momentum de 12 velas e desvio da EMA de 20, ponderados pelo regime da razão de variâncias (tendência quando VR > 1, reversão quando VR < 1).
 2. **Força aprendida**: a correlação (IC) entre o sinal e o retorno das 15 velas seguintes no histórico recente, encolhida para zero com peso de 50 janelas independentes. Sem evidência, IC ≈ 0.
-3. **Busca**: compra e venda × 64 combinações de take e stop (0,25σ a 2σ) pela barreira dupla. Exige chance de take de pelo menos 45% e escolhe a maior expectativa líquida de custos por R.
+3. **Busca**: compra e venda × 64 combinações de take e stop (0,25σ a 2σ) pela barreira dupla. Exige chance de take de pelo menos 45% e relação ganho : perda entre 1 : 2 e 3 : 1, e escolhe a maior expectativa líquida de custos por R.
 4. **Filtros**: FOMC, CPI ou emprego dentro do prazo, mercado fechado ou expectativa ≤ 0 resultam em **Sem entrada**.
 
 O resultado aparece num gráfico próprio (Lightweight Charts, Apache-2.0) com entrada, take, stop e prazo. Toda entrada vai para o **Checklist Sniper** deste navegador e para o placar público em R, líquido de custos, com no máximo uma por navegador, ativo e minuto. O BTC usa velas da Coinbase. O ouro usa as amostras de 1 minuto do Supabase, apenas até 15m. O sinal não tem vantagem comprovada: o placar em R é a medida real.

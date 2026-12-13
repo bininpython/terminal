@@ -319,6 +319,7 @@ test("Sniper: sem vantagem não entra; tendência persistente vira compra", asyn
   const flat = plan(100, make(0, 0), 0.004, 0, 0.0004, []);
   assert.equal(flat.grade, "C");
   assert.ok(flat.take && flat.stop && flat.trade);
+  assert.ok(flat.trade!.reward >= 0.5 && flat.trade!.reward <= 3);
   assert.equal(flat.evaluated, 128);
   const up = make(0.3, 0.0004);
   const trend = plan(up.at(-1)!.close, up, 0.004, 0, 0, []);

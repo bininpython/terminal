@@ -12,7 +12,8 @@
  * 3. Tendência projetada μ = IC · sinal · σ do prazo (modelo v6), mais juros.
  * 4. Otimização: compra e venda × grade de take e stop (múltiplos de σ) com a barreira
  *    dupla, maximizando a expectativa líquida de custos por unidade de risco,
- *    com chance de take de pelo menos 45%. Sempre devolve a melhor operação.
+ *    com chance de take de pelo menos 45% e ganho/perda entre 1:2 e 3:1.
+ *    Sempre devolve a melhor operação.
  * 5. Nota: A (expectativa positiva), B (positiva com FOMC/CPI/emprego no prazo)
  *    ou C (sinal fraco: expectativa ≤ 0 após custos).
  */
@@ -196,7 +197,8 @@ export function plan(
         evaluated++;
         const net = t.expected - cost * start;
         const netR = net / t.loss;
-        if (t.takeFirst < 0.45) continue;
+        // Evita armadilhas: take minúsculo com stop enorme (ou o inverso).
+        if (t.takeFirst < 0.45 || t.reward < 0.5 || t.reward > 3) continue;
         const better =
           !best ||
           netR > best.netR + 1e-6 ||
