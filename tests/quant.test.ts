@@ -317,15 +317,17 @@ test("Sniper: sem vantagem não entra; tendência persistente vira compra", asyn
     });
   };
   const flat = plan(100, make(0, 0), 0.004, 0, 0.0004, []);
-  assert.equal(flat.decision, "sem entrada");
+  assert.equal(flat.grade, "C");
+  assert.ok(flat.take && flat.stop && flat.trade);
   assert.equal(flat.evaluated, 128);
   const up = make(0.3, 0.0004);
   const trend = plan(up.at(-1)!.close, up, 0.004, 0, 0, []);
   assert.ok(trend.ic.raw > 0);
   assert.equal(trend.decision, "compra");
+  assert.equal(trend.grade, "A");
   assert.ok(trend.take! > up.at(-1)!.close && trend.stop! < up.at(-1)!.close);
   const event = plan(up.at(-1)!.close, up, 0.004, 0, 0, [
     { time: 1, kind: "FOMC", title: "", sd: 0.01, n: 0 },
   ]);
-  assert.equal(event.decision, "sem entrada");
+  assert.equal(event.grade, "B");
 });

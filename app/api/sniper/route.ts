@@ -61,6 +61,7 @@ async function candles(
 type Scan = {
   frame: Frame;
   decision: string;
+  grade: string | null;
   why: string;
   netR: number | null;
   takeFirst: number | null;
@@ -115,17 +116,19 @@ export async function POST(request: Request) {
   const scan: Scan[] = runs.map((x) => ({
     frame: x.frame,
     decision: x.p?.decision ?? "sem entrada",
+    grade: x.p?.grade ?? null,
     why: x.p?.why ?? x.reason,
     netR: x.p?.candidate?.netR ?? null,
     takeFirst: x.p?.candidate?.takeFirst ?? null,
   }));
-  // Melhor cenário: entradas primeiro; depois a maior expectativa líquida em R.
+  // Melhor cenário: nota A, depois B, depois C; empate pela expectativa em R.
   const rank = (x: (typeof runs)[number]) =>
-    (x.p && x.p.decision !== "sem entrada" ? 1e6 : 0) +
+    (({ A: 3e6, B: 2e6, C: 1e6 }) as const)[x.p?.grade ?? "C"] *
+      (x.p?.take ? 1 : 0) +
     (x.p?.candidate?.netR ?? -1e3);
   const best = runs.reduce((a, b) => (rank(b) > rank(a) ? b : a));
   const { frame, minutes, c, p, m, active, reason, factors } = best;
-  const entry = p && p.decision !== "sem entrada" && p.take && p.stop;
+  const entry = p && p.take && p.stop ? p : null;
   const result = {
     version: MODEL_VERSION,
     asset,
@@ -136,10 +139,11 @@ export async function POST(request: Request) {
     tf: frame,
     scanned: choice === "melhor",
     start,
-    target: entry ? p.take : null,
-    stop: entry ? p.stop : null,
+    target: entry ? entry.take : null,
+    stop: entry ? entry.stop : null,
     cost,
     decision: p?.decision ?? "sem entrada",
+    grade: p?.grade ?? null,
     why: p?.why ?? reason,
     reason,
     hypothetical: !!reason,
@@ -157,11 +161,14 @@ export async function POST(request: Request) {
     },
     scan,
     out:
-      entry && p.trade
-        ? { ...distribution(start, p.take, m.sigma, m.m, m.nu), trade: p.trade }
+      entry && entry.trade && entry.take
+        ? {
+            ...distribution(start, entry.take, m.sigma, m.m, m.nu),
+            trade: entry.trade,
+          }
         : null,
   };
-  // Só decisões de entrada vão para o checklist Sniper e para o placar.
+  // Toda operação vai para o checklist Sniper e para o placar, com a nota.
   const saved = entry
     ? await archive(inputsOf(ctx, factors), result, await viewer())
     : false;

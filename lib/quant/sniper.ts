@@ -12,8 +12,9 @@
  * 3. Tendência projetada μ = IC · sinal · σ do prazo (modelo v6), mais juros.
  * 4. Otimização: compra e venda × grade de take e stop (múltiplos de σ) com a barreira
  *    dupla, maximizando a expectativa líquida de custos por unidade de risco,
- *    com chance de take de pelo menos 45%. Expectativa ≤ 0 → sem entrada.
- * 5. Filtro de eventos: FOMC, CPI ou emprego dentro do prazo → sem entrada.
+ *    com chance de take de pelo menos 45%. Sempre devolve a melhor operação.
+ * 5. Nota: A (expectativa positiva), B (positiva com FOMC/CPI/emprego no prazo)
+ *    ou C (sinal fraco: expectativa ≤ 0 após custos).
  */
 import { trade, type Trade } from "./barrier";
 import { varianceRatio, type Candle } from "./vol";
@@ -134,8 +135,10 @@ export function learnIC(
   return { ic, raw, n, independent };
 }
 
+export type Grade = "A" | "B" | "C";
 export type Plan = {
   decision: "compra" | "venda" | "sem entrada";
+  grade: Grade | null;
   why: string;
   take: number | null;
   stop: number | null;
@@ -168,6 +171,7 @@ export function plan(
     return {
       ...base,
       decision: "sem entrada",
+      grade: null,
       why: "Velas insuficientes para o sinal",
       candidate: null,
       mu: 0,
@@ -180,7 +184,9 @@ export function plan(
   let best: (Trade & { net: number; netR: number }) | null = null,
     evaluated = 0,
     side = 1;
-  // Todos os cenários: compra e venda × 8 takes × 8 stops.
+  // Todos os cenários: compra e venda × 8 takes × 8 stops. Em empate (sinal
+  // sem força), prevalece o lado indicado pelo sinal.
+  const prefer = f.score >= 0 ? 1 : -1;
   for (const dir of [1, -1])
     for (const tk of mults)
       for (const st of mults) {
@@ -191,40 +197,46 @@ export function plan(
         const net = t.expected - cost * start;
         const netR = net / t.loss;
         if (t.takeFirst < 0.45) continue;
-        if (!best || netR > best.netR) {
+        const better =
+          !best ||
+          netR > best.netR + 1e-6 ||
+          (Math.abs(netR - best.netR) <= 1e-6 &&
+            dir === prefer &&
+            side !== prefer);
+        if (better) {
           best = { ...t, net, netR };
           side = dir;
         }
       }
+  if (!best)
+    return {
+      ...base,
+      decision: "sem entrada",
+      grade: null,
+      why: "Nenhuma combinação com chance de take de pelo menos 45%",
+      candidate: null,
+      mu,
+      evaluated,
+    };
   const event = shocks.find((e) => ["FOMC", "CPI", "Emprego"].includes(e.kind));
-  if (event)
-    return {
-      ...base,
-      decision: "sem entrada",
-      why: event.kind + " dentro do prazo",
-      candidate: best,
-      mu,
-      evaluated,
-    };
-  if (!best || best.net <= 0)
-    return {
-      ...base,
-      decision: "sem entrada",
-      why:
-        Math.abs(ic.ic) < 0.01
-          ? "Sinal sem força comprovada no histórico recente"
-          : "Expectativa não cobre o custo da operação",
-      candidate: best,
-      mu,
-      evaluated,
-    };
+  // Nota: A = expectativa positiva; B = positiva com evento no prazo; C = sinal fraco.
+  const grade: Grade = best.net > 0 ? (event ? "B" : "A") : "C";
+  const why =
+    grade === "A"
+      ? "Expectativa positiva após custos"
+      : grade === "B"
+        ? "Expectativa positiva, mas " + event!.kind + " dentro do prazo"
+        : Math.abs(ic.ic) < 0.01
+          ? "Sinal fraco: sem força comprovada no histórico recente"
+          : "Sinal fraco: expectativa não cobre o custo";
   const take = Number(best.take.toFixed(2)),
     stop = Number(best.stop.toFixed(2));
   const final = trade(start, take, stop, s, m);
   return {
     ...base,
     decision: side > 0 ? "compra" : "venda",
-    why: "Expectativa positiva após custos",
+    grade,
+    why,
     take,
     stop,
     trade: final,

@@ -33,6 +33,7 @@ export type Row = {
   r?: number | null;
   tf?: string | null;
   decision?: string | null;
+  grade?: string | null;
 };
 type Log = { stats: Stat[]; count: number; items: Row[] };
 /** Quantidade de acertos e erros, com a taxa ao lado. */
@@ -215,7 +216,11 @@ export default function History({
                     {auto
                       ? "Auto 30 min"
                       : r.mode === "sniper"
-                        ? "Sniper " + (r.tf ?? "") + " · " + (r.decision ?? "")
+                        ? "Sniper " +
+                          (r.tf ?? "") +
+                          " · " +
+                          (r.decision ?? "") +
+                          (r.grade ? " · nota " + r.grade : "")
                         : "Manual"}{" "}
                     · {stamp(r.time)}
                     <b>

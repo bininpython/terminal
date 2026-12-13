@@ -16,7 +16,8 @@ import type { Entry, Reports, Agency } from "../lib/types";
 
 import { Board } from "../components/Board";
 import Forecast from "../components/Forecast";
-import Sniper from "../components/Sniper";
+import Sniper, { type SniperResult } from "../components/Sniper";
+import SniperOverlay from "../components/SniperOverlay";
 import type { Asset, Panel } from "../lib/display";
 import Gold from "../components/Gold";
 import { Filters, filtered, empty } from "../components/Filters";
@@ -75,6 +76,32 @@ export default function Home() {
   const { now, offline } = useNetworkTime();
   const [project, setProject] = useState<Panel | null>(null);
   const [asset, setAsset] = useState<Asset>("XAUUSD");
+  // Operação Sniper marcada no gráfico principal (persiste até o prazo).
+  const [operation, setOperation] = useState<SniperResult | null>(null);
+  const [showOperation, setShowOperation] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem("sniper-active") || "null",
+        );
+        if (saved && Date.now() < saved.time + saved.minutes * 60000 + 600000) {
+          setOperation(saved);
+          setAsset(saved.asset);
+        }
+      } catch {}
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+  function mark(r: SniperResult) {
+    setOperation(r);
+    setAsset(r.asset);
+    select("Gráfico");
+    setShowOperation(true);
+    try {
+      localStorage.setItem("sniper-active", JSON.stringify(r));
+    } catch {}
+  }
   const [agenda, setAgenda] = useState(empty),
     [news, setNews] = useState(empty);
   const [tab, select] = useState<(typeof tabs)[number]>("Gráfico"),
@@ -290,7 +317,24 @@ export default function Home() {
             asset={asset}
             choose={setAsset}
             show={setProject}
+            overlay={
+              operation && operation.asset === asset && showOperation ? (
+                <SniperOverlay
+                  plan={operation}
+                  now={offline ? 0 : now}
+                  close={() => setShowOperation(false)}
+                />
+              ) : undefined
+            }
           />
+          {operation && operation.asset === asset && !showOperation && (
+            <button
+              className="showOperation"
+              onClick={() => setShowOperation(true)}
+            >
+              ◎ Ver operação Sniper no gráfico
+            </button>
+          )}
           {asset === "XAUUSD" && (
             <details className="dailyPanel">
               <summary>Histórico diário do ouro</summary>
@@ -337,6 +381,7 @@ export default function Home() {
         asset={asset}
         open={project === "sniper"}
         close={() => setProject(null)}
+        onPlan={mark}
         now={offline ? 0 : now}
       />
       <Forecast

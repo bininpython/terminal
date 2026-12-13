@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, ChartCandlestick } from "lucide-react";
 import { chart, zone } from "../lib/config";
 
@@ -7,10 +7,13 @@ export default memo(function Chart({
   show,
   asset,
   choose,
+  overlay,
 }: {
   show: (v: Panel) => void;
   asset: Asset;
   choose: (a: Asset) => void;
+  /** Operação Sniper ativa: substitui a visão da TradingView. */
+  overlay?: ReactNode;
 }) {
   const btc = asset === "BTCUSD";
   const symbol = btc ? "COINBASE:BTCUSD" : chart.symbol;
@@ -72,7 +75,7 @@ export default memo(function Chart({
           Histórico
         </button>
       </h2>
-      {failed ? (
+      {failed && !overlay ? (
         <div className="empty">
           Não foi possível carregar o gráfico.{" "}
           <a
@@ -88,8 +91,13 @@ export default memo(function Chart({
           </a>
         </div>
       ) : (
-        <div className="tradingview-widget-container" ref={host} />
+        <div
+          className="tradingview-widget-container"
+          ref={host}
+          style={overlay ? { display: "none" } : undefined}
+        />
       )}
+      {overlay}
       <div className="credit">
         <a
           href={

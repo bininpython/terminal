@@ -8,16 +8,17 @@ import History from "./History";
 
 const FRAMES = ["melhor", "1m", "5m", "15m", "1h", "4h"] as const;
 type Frame = (typeof FRAMES)[number];
-type Result = {
+export type SniperResult = {
   asset: Asset;
   time: number;
   minutes: number;
-  frame: Frame;
+  frame: Exclude<Frame, "melhor">;
   start: number;
   target: number | null;
   stop: number | null;
   cost: number;
   decision: "compra" | "venda" | "sem entrada";
+  grade: "A" | "B" | "C" | null;
   why: string;
   saved: boolean;
   sigma: number;
@@ -33,37 +34,44 @@ type Result = {
     ic: { ic: number; raw: number; n: number; independent: number };
     mu: number;
     evaluated: number;
-    candidate: (Trade & { net: number; netR: number }) | null;
   } | null;
   model: { shocks: { kind: string; time: number }[] };
   candles: [number, number, number, number, number][];
   scan?: {
     frame: string;
     decision: string;
+    grade: string | null;
     why: string;
     netR: number | null;
     takeFirst: number | null;
   }[];
 };
 const n2 = (v: number) => v.toFixed(2).replace(".", ",");
+export const GRADE_TEXT = {
+  A: "Nota A · expectativa positiva",
+  B: "Nota B · positiva, com evento no prazo",
+  C: "Nota C · sinal fraco",
+};
 
 export default function Sniper({
   asset,
   open,
   close,
   now,
+  onPlan,
 }: {
   asset: Asset;
   open: boolean;
   close: () => void;
   now: number;
+  onPlan: (r: SniperResult) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [frame, setFrame] = useState<Frame>("melhor");
+  const [frame, setFrame] = useState<Frame | null>(null);
   const [cost, setCost] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [r, setResult] = useState<Result | null>(null);
+  const [r, setResult] = useState<SniperResult | null>(null);
   const [tab, setTab] = useState<"plan" | "list">("plan");
   useEffect(() => {
     const el = dialog.current!;
@@ -71,22 +79,27 @@ export default function Sniper({
       if (!el.open) el.showModal();
     } else el.close();
   }, [open]);
-  async function fire() {
+  async function fire(chosen: Frame) {
+    setFrame(chosen);
+    setTab("plan");
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const c = cost.trim() ? Number(cost.replace(",", ".")) / 100 : undefined;
+      const c = cost.trim()
+        ? Number(cost.replace(",", ".")) / 100
+        : undefined;
       const res = await fetch("/api/sniper", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ asset, frame, cost: c }),
+        body: JSON.stringify({ asset, frame: chosen, cost: c }),
         signal: AbortSignal.timeout(45000),
       });
       const json = await res.json();
       if (!res.ok) setError(json.error || "Falha no Sniper.");
       else {
         setResult(json);
+        if (json.target && json.stop) onPlan(json);
         if (json.saved) window.dispatchEvent(new Event("sniper-saved"));
       }
     } catch {
@@ -112,11 +125,19 @@ export default function Sniper({
         </button>
       </h2>
       <div className="bodyForecast">
-        <div className="pager tabs">
-          <button aria-pressed={tab === "plan"} onClick={() => setTab("plan")}>
-            Disparar
+        <div className="segmented" role="tablist">
+          <button
+            role="tab"
+            aria-selected={tab === "plan"}
+            onClick={() => setTab("plan")}
+          >
+            Operação
           </button>
-          <button aria-pressed={tab === "list"} onClick={() => setTab("list")}>
+          <button
+            role="tab"
+            aria-selected={tab === "list"}
+            onClick={() => setTab("list")}
+          >
             Checklist Sniper
           </button>
         </div>
@@ -124,27 +145,24 @@ export default function Sniper({
           <History now={now} asset={asset} kind="sniper" />
         ) : (
           <>
-            <form
-              className="targetForm sniperForm"
-              onSubmit={(e) => {
-                e.preventDefault();
-                fire();
-              }}
-            >
-              <label>
-                Tempo gráfico
-                <select
-                  value={frame}
+            <p className="sniperHint">
+              Escolha o tempo gráfico. O Sniper decide compra ou venda, take e
+              stop, desenha no gráfico e salva no checklist.
+            </p>
+            <div className="frames" role="group" aria-label="Tempo gráfico">
+              {FRAMES.map((x) => (
+                <button
+                  key={x}
                   disabled={busy}
-                  onChange={(e) => setFrame(e.target.value as Frame)}
+                  aria-pressed={frame === x}
+                  onClick={() => fire(x)}
                 >
-                  {FRAMES.map((x) => (
-                    <option key={x} value={x}>
-                      {x === "melhor" ? "Melhor (todos)" : x}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  {x === "melhor" ? "Melhor" : x}
+                </button>
+              ))}
+            </div>
+            <details className="settings">
+              <summary>Ajustes</summary>
               <label>
                 Custo ida e volta (%)
                 <input
@@ -155,80 +173,77 @@ export default function Sniper({
                   onChange={(e) => setCost(e.target.value)}
                 />
               </label>
-              <button type="submit" disabled={busy}>
-                {busy ? "Calculando…" : "Disparar Sniper"}
-              </button>
-            </form>
-            <small>
-              O prazo é de 15 velas do tempo gráfico. O Sniper testa 64
-              combinações de take e stop pela volatilidade do modelo v6, aprende
-              a força do sinal no histórico recente e desconta o custo.
-            </small>
-            {busy && <p role="status">Rodando cálculos quantitativos…</p>}
+              <small>
+                Prazo de 15 velas. Testa compra e venda com 64 combinações de
+                take e stop em cada tempo gráfico. Melhor avalia todos.
+              </small>
+            </details>
+            {busy && (
+              <p role="status" className="busy">
+                Rodando cálculos quantitativos (
+                {frame === "melhor" ? "640" : "128"} cenários)…
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
             {r && (
               <div className="outcome" aria-live="polite">
                 <div className={"decision " + r.decision.replace(" ", "-")}>
-                  <strong>{r.decision.toUpperCase()}</strong>
+                  <strong>
+                    {r.decision === "compra"
+                      ? "▲ COMPRA"
+                      : r.decision === "venda"
+                        ? "▼ VENDA"
+                        : "SEM ENTRADA"}
+                  </strong>
+                  {r.grade && (
+                    <b className={"grade g" + r.grade}>
+                      {GRADE_TEXT[r.grade]}
+                    </b>
+                  )}
                   <span>{r.why}</span>
                 </div>
-                <small>
-                  {usd(r.start)} · {r.frame} · prazo até {stamp(ends)} BRT
-                  {r.saved ? " · Salvo no checklist Sniper" : ""}
-                </small>
+                {r.target && r.stop && (
+                  <div className="levels">
+                    <div>
+                      Entrada<b>{usd(r.start)}</b>
+                    </div>
+                    <div className="hit">
+                      Take<b>{usd(r.target)}</b>
+                    </div>
+                    <div className="miss">
+                      Stop<b>{usd(r.stop)}</b>
+                    </div>
+                    <div>
+                      Prazo<b>{stamp(ends)}</b>
+                    </div>
+                  </div>
+                )}
                 {r.candles?.length > 0 && (
                   <SniperChart
                     candles={r.candles}
                     entry={r.start}
-                    take={
-                      r.target ??
-                      (r.plan?.candidate ? r.plan.candidate.take : null)
-                    }
-                    stop={
-                      r.stop ??
-                      (r.plan?.candidate ? r.plan.candidate.stop : null)
-                    }
+                    take={r.target}
+                    stop={r.stop}
                     until={ends}
                   />
                 )}
-                {t && r.target && r.stop ? (
-                  <>
-                    <div className="targetPair">
-                      <div className="estimate">
-                        Take
-                        <b className="hit">{usd(r.target)}</b>
-                      </div>
-                      <div className="estimate">
-                        Stop
-                        <b className="miss">{usd(r.stop)}</b>
-                      </div>
-                    </div>
-                    <TradeBox t={t} cost={r.cost} start={r.start} />
-                  </>
-                ) : (
-                  r.plan?.candidate && (
-                    <details className="drivers" open>
-                      <summary>
-                        Melhor candidato avaliado (não recomendado)
-                      </summary>
-                      <p className="alert">
-                        Take {usd(r.plan.candidate.take)} · Stop{" "}
-                        {usd(r.plan.candidate.stop)} ·{" "}
-                        {percent(r.plan.candidate.takeFirst)} de take ·
-                        expectativa líquida {n2(r.plan.candidate.netR)} R
-                      </p>
-                    </details>
-                  )
-                )}
+                <small>
+                  {r.frame} · 15 velas ·{" "}
+                  {r.saved
+                    ? "✓ Salvo no checklist Sniper e marcado no gráfico principal"
+                    : "Não salvo"}
+                </small>
+                {t && <TradeBox t={t} cost={r.cost} start={r.start} />}
                 {r.scan && r.scan.length > 1 && (
-                  <details className="drivers" open>
-                    <summary>Cenários avaliados por tempo gráfico</summary>
+                  <details className="drivers">
+                    <summary>Cenários por tempo gráfico</summary>
                     <dl>
                       {r.scan.map((x) => (
                         <Fragment key={x.frame}>
                           <dt>
                             {x.frame === r.frame ? "▶ " : ""}
                             {x.frame} · {x.decision}
+                            {x.grade ? " · " + x.grade : ""}
                           </dt>
                           <dd>
                             {x.netR === null
@@ -260,8 +275,8 @@ export default function Sniper({
                       <dd>{n2(f.score)}</dd>
                       <dt>Força aprendida (IC)</dt>
                       <dd>
-                        {n2(r.plan.ic.ic)} usada · {n2(r.plan.ic.raw)} medida em
-                        ≈ {Math.round(r.plan.ic.independent)} janelas
+                        {n2(r.plan.ic.ic)} usada · {n2(r.plan.ic.raw)} medida
+                        em ≈ {Math.round(r.plan.ic.independent)} janelas
                       </dd>
                       <dt>Tendência projetada</dt>
                       <dd>
@@ -270,7 +285,7 @@ export default function Sniper({
                       </dd>
                       <dt>Desvio no prazo</dt>
                       <dd>{(100 * r.sigma).toFixed(2).replace(".", ",")}%</dd>
-                      <dt>Combinações testadas</dt>
+                      <dt>Cenários testados</dt>
                       <dd>{r.plan.evaluated}</dd>
                       <dt>Eventos no prazo</dt>
                       <dd>
@@ -284,9 +299,9 @@ export default function Sniper({
                   </details>
                 )}
                 <small className="alert">
-                  Experimental. O sinal não tem vantagem comprovada: confira o
-                  resultado acumulado em R no placar Sniper antes de confiar
-                  nele. Não é recomendação de investimento.
+                  Experimental. Notas C são operações sem vantagem estimada. O
+                  resultado real em R, por nota, aparece no placar Sniper. Não é
+                  recomendação de investimento.
                 </small>
               </div>
             )}

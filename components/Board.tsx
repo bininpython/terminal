@@ -56,11 +56,13 @@ type SniperRow = {
   pending: number;
   sum_r: number;
   expected_take: number | null;
+  by_grade?: Record<string, { n: number; sum_r: number; takes: number }>;
   recent: {
     ends_at: string;
     exit_kind: string;
     decision: string;
     tf: string;
+    grade?: string | null;
     r: number;
   }[];
 };
@@ -115,6 +117,18 @@ function SniperBoard() {
                   : ""}
               </small>
             )}
+            {r.by_grade &&
+              Object.entries(r.by_grade)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([g, v]) => (
+                  <small key={g}>
+                    Nota {g}: {v.n} op. · {v.takes} take
+                    {v.takes === 1 ? "" : "s"} ·{" "}
+                    {(v.sum_r >= 0 ? "+" : "") +
+                      Number(v.sum_r).toFixed(2).replace(".", ",")}{" "}
+                    R
+                  </small>
+                ))}
             {r.pending > 0 && <small>◷ {r.pending} em andamento</small>}
             {r.recent.slice(0, 5).map((e, i) => (
               <small key={e.ends_at + i}>
@@ -123,7 +137,8 @@ function SniperBoard() {
                   : e.exit_kind === "stop"
                     ? "✕"
                     : "◷"}{" "}
-                {e.decision} {e.tf} · {stamp(e.ends_at)} ·{" "}
+                {e.decision} {e.tf}
+                {e.grade ? " · " + e.grade : ""} · {stamp(e.ends_at)} ·{" "}
                 {(e.r >= 0 ? "+" : "") + e.r.toFixed(2).replace(".", ",")} R
               </small>
             ))}

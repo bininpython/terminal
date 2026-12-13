@@ -1300,3 +1300,157 @@ button:disabled {
   color: var(--gold);
   border-color: var(--gold);
 }
+.sniperChart.tall {
+  height: auto;
+  flex: 1;
+  min-height: 260px;
+}
+.sniperOverlay {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px 10px;
+}
+.overlayHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font: 13px var(--mono);
+}
+.overlayHead strong.compra {
+  color: var(--ok);
+}
+.overlayHead strong.venda {
+  color: #e0656b;
+}
+.overlayHead span {
+  color: var(--muted);
+}
+.overlayHead span.hit {
+  color: var(--ok);
+}
+.overlayHead span.miss {
+  color: #e0656b;
+}
+.overlayHead button {
+  margin-left: auto;
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.levels div {
+  background: var(--bg);
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  border-left: 2px solid var(--line);
+}
+.levels div.hit {
+  border-color: var(--ok);
+}
+.levels div.miss {
+  border-color: #e0656b;
+}
+.levels b {
+  display: block;
+  font: bold 13px var(--mono);
+  color: var(--ink);
+}
+.levels.compact {
+  margin: 0;
+}
+.grade {
+  font: bold 11px var(--mono);
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.grade.gA {
+  background: var(--ok);
+  color: #000;
+}
+.grade.gB {
+  background: var(--gold);
+  color: #000;
+}
+.grade.gC {
+  background: #555c66;
+  color: var(--ink);
+}
+.decision {
+  flex-wrap: wrap;
+}
+.segmented {
+  display: flex;
+  gap: 0;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.segmented button {
+  flex: 1;
+  padding: 8px;
+  border: 0 !important;
+  background: transparent;
+  color: var(--muted);
+}
+.segmented button[aria-selected="true"] {
+  background: var(--gold);
+  color: #000;
+  font-weight: bold;
+}
+.frames {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.frames button {
+  padding: 10px 0;
+  font: bold 14px var(--mono);
+}
+.frames button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #000;
+}
+.sniperHint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.settings {
+  margin: 8px 0;
+  font-size: 12px;
+}
+.settings summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.settings label {
+  display: block;
+  margin: 6px 0;
+}
+.busy {
+  color: var(--gold);
+}
+.showOperation {
+  margin: 6px 10px;
+  color: var(--gold);
+}
+@media (max-width: 600px) {
+  .frames {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.levels b {
+  white-space: nowrap;
+}
+.levels.compact {
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
