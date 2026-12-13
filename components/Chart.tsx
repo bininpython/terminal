@@ -65,6 +65,9 @@ export default memo(function Chart({
         <button className="autoForecast" onClick={() => show("auto")}>
           Auto · 30 min
         </button>
+        <button className="sniperButton" onClick={() => show("sniper")}>
+          Sniper
+        </button>
         <button className="book" onClick={() => show("log")}>
           Histórico
         </button>

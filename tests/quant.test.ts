@@ -267,3 +267,65 @@ test("curtose em excesso da normal é próxima de zero", () => {
   );
   assert.ok(Math.abs(excessKurtosis(xs)) < 0.15);
 });
+
+test("take e stop: barreira dupla contra fórmulas exatas", async () => {
+  const { trade } = await import("../lib/quant/barrier");
+  // Prazo longo, sem tendência: P(take) = |L| / (U − L) em log-preço.
+  const inf = trade(100, 100 * Math.exp(0.02), 100 * Math.exp(-0.06), 1, 0);
+  assert.ok(Math.abs(inf.takeFirst - 0.75) < 2e-3);
+  assert.ok(inf.neither < 1e-3);
+  // Stop distante: volta à fórmula de toque de uma barreira, com tendência.
+  const s = 0.01,
+    mu = 0.003,
+    a = 0.012;
+  const exact =
+    normCdf((-a + mu) / s) + Math.exp((2 * mu * a) / (s * s)) * normCdf((-a - mu) / s);
+  const one = trade(100, 100 * Math.exp(a), 100 * Math.exp(-1), s, mu);
+  assert.ok(Math.abs(one.takeFirst - exact) < 2e-3);
+  // Venda espelha a compra.
+  const short = trade(100, 100 * Math.exp(-0.01), 100 * Math.exp(0.5), 0.01, 0);
+  assert.equal(short.side, "venda");
+  assert.ok(Math.abs(short.takeFirst - 0.3173) < 2e-3);
+  // Sem vantagem (preço martingal), a expectativa é ~0 qualquer que seja o take/stop.
+  const r = trade(48000, 48300, 47800, 0.004, -(0.004 ** 2) / 2);
+  assert.ok(Math.abs(r.expected) < 0.5);
+  assert.ok(Math.abs(r.takeFirst + r.stopFirst + r.neither - 1) < 1e-9);
+  assert.ok(r.profit >= r.takeFirst && r.profit <= 1);
+  assert.equal(r.breakeven, 200 / 500);
+  assert.throws(() => trade(100, 101, 100.5, 0.01, 0));
+});
+
+test("Sniper: sem vantagem não entra; tendência persistente vira compra", async () => {
+  const { plan } = await import("../lib/quant/sniper");
+  const r = rng(5);
+  const z = () => Math.sqrt(-2 * Math.log(r())) * Math.cos(2 * Math.PI * r());
+  const make = (phi: number, drift: number) => {
+    let p = 100,
+      prev = 0;
+    return Array.from({ length: 300 }, (_, i) => {
+      const ret = drift + phi * prev + 0.001 * z();
+      prev = ret;
+      const open = p;
+      p *= Math.exp(ret);
+      return {
+        time: (i + 1) * 60000,
+        open,
+        close: p,
+        high: Math.max(open, p) * 1.0002,
+        low: Math.min(open, p) * 0.9998,
+      };
+    });
+  };
+  const flat = plan(100, make(0, 0), 0.004, 0, 0.0004, []);
+  assert.equal(flat.decision, "sem entrada");
+  assert.equal(flat.evaluated, 128);
+  const up = make(0.3, 0.0004);
+  const trend = plan(up.at(-1)!.close, up, 0.004, 0, 0, []);
+  assert.ok(trend.ic.raw > 0);
+  assert.equal(trend.decision, "compra");
+  assert.ok(trend.take! > up.at(-1)!.close && trend.stop! < up.at(-1)!.close);
+  const event = plan(up.at(-1)!.close, up, 0.004, 0, 0, [
+    { time: 1, kind: "FOMC", title: "", sd: 0.01, n: 0 },
+  ]);
+  assert.equal(event.decision, "sem entrada");
+});

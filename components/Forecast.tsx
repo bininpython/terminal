@@ -11,6 +11,8 @@ import {
   numberInput,
 } from "../lib/display";
 import History from "./History";
+import TradeBox from "./TradeBox";
+import type { Trade } from "../lib/quant/barrier";
 const brt = (t: number) => stamp(t);
 const pp = (v: number) => (100 * v).toFixed(2).replace(".", ",") + "%";
 /** Decomposição do cálculo: volatilidade, eventos, caudas e juros. */
@@ -89,7 +91,8 @@ type Result = {
   time: number;
   start: number;
   target: number;
-  out: Outcome;
+  out: Outcome & { trade?: Trade | null };
+  stop?: number | null;
   model?: Model;
   session?: string;
   reason: string;
@@ -106,6 +109,7 @@ type Props = {
 };
 export default function Forecast({ asset, mode, change, close, now }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [stopText, setStop] = useState("");
   const [target, input] = useState(""),
     [n, count] = useState("1"),
     [unit, measure] = useState<keyof typeof units>("h");
@@ -249,6 +253,7 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                       n: Number(n),
                       unit,
                       target: numberInput(target),
+                      stop: stopText.trim() ? numberInput(stopText) : null,
                     });
                   }}
                 >
@@ -264,6 +269,19 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                       onChange={(e) => {
                         reset();
                         input(e.target.value);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Stop (opcional)
+                    <input
+                      disabled={busy || saving}
+                      inputMode="decimal"
+                      placeholder="Sem stop"
+                      value={stopText}
+                      onChange={(e) => {
+                        reset();
+                        setStop(e.target.value);
                       }}
                     />
                   </label>
@@ -317,7 +335,7 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                 </small>
                 <div className="targetPair">
                   <div className="estimate">
-                    {auto ? "Preço projetado em 30 min" : "Preço-alvo"}
+                    {auto ? "Preço projetado em 30 min" : "Take (alvo)"}
                     <b>{usd(r.out.goal)}</b>
                   </div>
                   <div className="chance">
@@ -333,6 +351,9 @@ export default function Forecast({ asset, mode, change, close, now }: Props) {
                     </span>
                   </div>
                 </div>
+                {r.out.trade && r.stop != null && (
+                  <TradeBox t={r.out.trade} start={r.start} />
+                )}
                 {auto && (
                   <p className="closingRange">
                     <b>{percent(r.out.inside)}</b> de terminar entre{" "}

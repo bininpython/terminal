@@ -16,6 +16,7 @@ import type { Entry, Reports, Agency } from "../lib/types";
 
 import { Board } from "../components/Board";
 import Forecast from "../components/Forecast";
+import Sniper from "../components/Sniper";
 import type { Asset, Panel } from "../lib/display";
 import Gold from "../components/Gold";
 import { Filters, filtered, empty } from "../components/Filters";
@@ -331,10 +332,17 @@ export default function Home() {
           </section>
         </div>
       </div>
+      <Sniper
+        key={"sniper-" + asset}
+        asset={asset}
+        open={project === "sniper"}
+        close={() => setProject(null)}
+        now={offline ? 0 : now}
+      />
       <Forecast
         key={asset}
         asset={asset}
-        mode={project}
+        mode={project === "sniper" ? null : project}
         change={setProject}
         close={() => setProject(null)}
 
@@ -344,6 +352,11 @@ export default function Home() {
         run={(cmd) => {
           if (cmd === "acertos") {
             select("Acertos");
+            return "";
+          }
+          if (cmd === "sniper") {
+            select("Gráfico");
+            setProject("sniper");
             return "";
           }
           if (cmd === "juros" || cmd === "fatores") {

@@ -36,7 +36,9 @@ export function status(r: Row, now: number) {
           : "✓ Alcançado no prazo"
         : "✓ Alvo observado";
     case "miss":
-      return "✕ Falha de previsão · prazo excedido";
+      return r.exit_kind === "stop"
+        ? "✕ Stop atingido antes do take"
+        : "✕ Falha de previsão · prazo excedido";
     case "unknown":
       return "Sem dados suficientes";
     case "hypothesis":
@@ -118,7 +120,8 @@ export default function ManualList({ now }: { now: number }) {
       {rows.map((r, i) => (
         <details key={r.time + "-" + i}>
           <summary>
-            {r.asset} · {usd(r.goal)} · {percent(r.probability)}
+            {r.asset} · {usd(r.goal)} · {percent(r.take_first ?? r.probability)}
+            {r.stop != null ? " · stop " + usd(r.stop) : ""}
             <small className={r.state}>{status(r, now)}</small>
             <small>
               {r.first_hit_at

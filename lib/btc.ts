@@ -75,3 +75,29 @@ export async function bitcoinData(withBars = true) {
     bars: minuteBars(short, now),
   };
 }
+/** Velas OHLC fechadas da Coinbase (até 300), em ordem cronológica. */
+export async function ohlc(granularity: 60 | 300 | 900 | 3600 | 21600 | 86400) {
+  const now = Date.now();
+  const data = await get("candles?granularity=" + granularity, 0);
+  if (!Array.isArray(data)) throw Error("Velas indisponíveis");
+  return data
+    .filter(
+      (row): row is number[] =>
+        Array.isArray(row) &&
+        Number.isSafeInteger(row[0]) &&
+        (row[0] + granularity) * 1000 <= now &&
+        [row[1], row[2], row[3], row[4]].every(
+          (x) => Number.isFinite(x) && x > 0,
+        ) &&
+        row[1] <= Math.min(row[3], row[4]) &&
+        row[2] >= Math.max(row[3], row[4]),
+    )
+    .map(([t, low, high, open, close]) => ({
+      time: (t + granularity) * 1000,
+      open,
+      high,
+      low,
+      close,
+    }))
+    .sort((a, b) => a.time - b.time);
+}

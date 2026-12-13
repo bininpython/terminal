@@ -85,3 +85,6 @@ export async function logPage(
 export async function scoreboard() {
   return invoke({ action: "board" }).catch(() => null);
 }
+export async function sniperBoard() {
+  return invoke({ action: "sniper_board" }).catch(() => null);
+}

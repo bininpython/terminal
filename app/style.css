@@ -1213,3 +1213,90 @@ button:disabled {
   font: 11px var(--mono);
   color: var(--muted);
 }
+
+/* Sniper */
+.sniperButton {
+  color: var(--gold);
+  border-color: var(--gold) !important;
+}
+.sniper {
+  width: min(760px, 96vw);
+}
+.sniperChart {
+  height: 300px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+}
+.sniperForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.decision {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--muted);
+  background: var(--bg);
+}
+.decision strong {
+  font: bold 20px var(--mono);
+}
+.decision.compra {
+  border-color: var(--ok);
+}
+.decision.compra strong {
+  color: var(--ok);
+}
+.decision.venda {
+  border-color: #e0656b;
+}
+.decision.venda strong {
+  color: #e0656b;
+}
+.decision span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tradeBox {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.tradeBars {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+.tradeBars .take {
+  background: var(--ok);
+}
+.tradeBars .stop {
+  background: #e0656b;
+}
+.tradeBars .neither {
+  background: var(--muted);
+  opacity: 0.4;
+}
+.tradeBox dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 0;
+  font: 12px var(--mono);
+}
+.tradeBox dt {
+  color: var(--muted);
+}
+.tradeBox dd {
+  margin: 0;
+  text-align: right;
+}
+.tabs button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}

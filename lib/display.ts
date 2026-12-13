@@ -1,5 +1,5 @@
 export type Asset = "XAUUSD" | "BTCUSD";
-export type Panel = "manual" | "auto" | "log";
+export type Panel = "manual" | "auto" | "log" | "sniper";
 export const usd = (v: number) =>
   "US$ " +
   v.toLocaleString("pt-BR", {

@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { usd, percent, stamp, type Asset } from "../lib/display";
 import Excel from "./Excel";
-type Stat = { asset: Asset; mode: string; total: number; hits: number };
+type Stat = {
+  asset: Asset;
+  mode: string;
+  total: number;
+  hits: number;
+  stops?: number;
+  timeouts?: number;
+  sum_r?: number | null;
+};
 import { Timing, status, duration } from "./ManualList";
 export type Row = {
   first_hit_at: string | null;
@@ -19,6 +27,12 @@ export type Row = {
   observed_at: string;
   ends_at: string;
   minutes: number;
+  stop?: number | null;
+  take_first?: number | null;
+  exit_kind?: "take" | "stop" | "timeout" | null;
+  r?: number | null;
+  tf?: string | null;
+  decision?: string | null;
 };
 type Log = { stats: Stat[]; count: number; items: Row[] };
 /** Quantidade de acertos e erros, com a taxa ao lado. */
@@ -49,9 +63,32 @@ function Score({ s }: { s?: Stat }) {
     </>
   );
 }
-export default function History({ asset, now }: { asset: Asset; now: number }) {
+const signed = (v: number) =>
+  (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2).replace(".", ",") + " R";
+/** Placar do Sniper: takes, stops, saídas no prazo e resultado em R. */
+function SniperScore({ s }: { s?: Stat }) {
+  if (!s?.total) return <b>Sem resultados</b>;
+  return (
+    <>
+      <b>
+        {s.hits} take{s.hits === 1 ? "" : "s"} · {s.stops ?? 0} stop
+        {s.stops === 1 ? "" : "s"} · {s.timeouts ?? 0} no prazo
+      </b>
+      <small>Resultado {signed(Number(s.sum_r ?? 0))} líquido de custos</small>
+    </>
+  );
+}
+export default function History({
+  asset,
+  now,
+  kind: initial = "all",
+}: {
+  asset: Asset;
+  now: number;
+  kind?: string;
+}) {
   const [symbol, set] = useState<Asset>(asset),
-    [kind, filter] = useState("all"),
+    [kind, filter] = useState(initial),
     [page, move] = useState(0);
   const [log, show] = useState<Log | null>(null),
     [error, fail] = useState(false);
@@ -75,8 +112,10 @@ export default function History({ asset, now }: { asset: Asset; now: number }) {
     }
     refresh();
     const timer = setInterval(refresh, 60000);
+    window.addEventListener("sniper-saved", refresh);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("sniper-saved", refresh);
       ctrl.abort();
     };
   }, [symbol, kind, page]);
@@ -110,6 +149,7 @@ export default function History({ asset, now }: { asset: Asset; now: number }) {
           <option value="all">Todos os modos</option>
           <option value="auto">Auto 30 min</option>
           <option value="manual">Manual</option>
+          <option value="sniper">Sniper</option>
         </select>
       </div>
       <Excel mode={kind} />
@@ -119,16 +159,25 @@ export default function History({ asset, now }: { asset: Asset; now: number }) {
         <p>Carregando…</p>
       ) : (
         <>
-          <div className="score">
-            <div>
-              Acerto do terminal · Auto
-              <Score s={log.stats.find((s) => s.mode === "auto")} />
+          {kind === "sniper" ? (
+            <div className="score">
+              <div>
+                Seu Sniper
+                <SniperScore s={log.stats.find((s) => s.mode === "sniper")} />
+              </div>
             </div>
-            <div>
-              Seus alvos observados
-              <Score s={log.stats.find((s) => s.mode === "manual")} />
+          ) : (
+            <div className="score">
+              <div>
+                Acerto do terminal · Auto
+                <Score s={log.stats.find((s) => s.mode === "auto")} />
+              </div>
+              <div>
+                Seus alvos observados
+                <Score s={log.stats.find((s) => s.mode === "manual")} />
+              </div>
             </div>
-          </div>
+          )}
           <details>
             <summary>Como contamos</summary>
             <p>
@@ -163,16 +212,25 @@ export default function History({ asset, now }: { asset: Asset; now: number }) {
               <details className="record" key={r.time + "-" + i}>
                 <summary>
                   <span>
-                    {auto ? "Auto 30 min" : "Manual"} · {stamp(r.time)}
+                    {auto
+                      ? "Auto 30 min"
+                      : r.mode === "sniper"
+                        ? "Sniper " + (r.tf ?? "") + " · " + (r.decision ?? "")
+                        : "Manual"}{" "}
+                    · {stamp(r.time)}
                     <b>
                       {usd(r.goal)} ·{" "}
-                      {auto && r.touch == null
-                        ? percent(r.probability) + " na faixa"
-                        : percent(r.touch ?? r.probability) + " de toque"}
+                      {r.take_first != null
+                        ? percent(r.take_first) + " de take"
+                        : auto && r.touch == null
+                          ? percent(r.probability) + " na faixa"
+                          : percent(r.touch ?? r.probability) + " de toque"}
                     </b>
+                    {r.stop != null && <small>Stop {usd(r.stop)}</small>}
                   </span>
                   <span className={r.state}>
                     {label}
+                    {r.r != null && <small>{signed(r.r)}</small>}
                     {!auto && r.first_hit_at && (
                       <small>
                         Em ≈ {duration(Date.parse(r.first_hit_at) - r.time)}

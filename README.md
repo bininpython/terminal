@@ -95,6 +95,21 @@ O resultado inclui 19 quantis (5% a 95%). Na apuração, o Supabase registra em 
 
 **Backtest.** `npm run backtest -- velas.csv [DVOL] [minutos]` compara o v5 com o v6 em velas de 1 minuto exportadas de `terminal_btc` (instruções no cabeçalho de `scripts/backtest.ts`). Em 4 dias sintéticos com troca de regime e caudas t(5), o v6 teve cobertura de 79% na faixa 10–90% contra 83% do v5, e Brier de 0,214 contra 0,234 na faixa de ±0,1%. Nas primeiras 7 horas reais de BTC (12/12/2026), os dois superestimaram a volatilidade, porque o mercado acalmou. A amostra equivale a cerca de 6 janelas independentes, então ainda não permite conclusões.
 
+### Take e stop no Manual
+
+O campo **Stop (opcional)** transforma o alvo em uma operação: compra quando o take está acima do preço e o stop abaixo, venda no caso inverso. O terminal resolve a barreira dupla (equação de Kolmogorov por Crank-Nicolson, `lib/quant/barrier.ts`) e mostra a chance de take antes do stop, de stop antes do take, de nenhum até o prazo e de sair no lucro. Também mostra a relação ganho : perda, o take mínimo para empatar e a expectativa em US$ e em R. Sem vantagem direcional, a expectativa fica perto de zero qualquer que seja a posição: take perto e stop longe dão alta chance de take e perda proporcionalmente maior. Na apuração, o primeiro nível tocado decide. Um empate no mesmo minuto conta como stop.
+
+### Modo Sniper (experimental)
+
+Botão **Sniper** ou comando `sniper`. Escolha o tempo gráfico (1m, 5m, 15m, 1h ou 4h) ou **Melhor**, que avalia todos, e o custo de ida e volta. O padrão é 0,04% no BTC e 0,01% no ouro. O prazo é de 15 velas.
+
+1. **Sinal** (`lib/quant/sniper.ts`): momentum de 12 velas e desvio da EMA de 20, ponderados pelo regime da razão de variâncias (tendência quando VR > 1, reversão quando VR < 1).
+2. **Força aprendida**: a correlação (IC) entre o sinal e o retorno das 15 velas seguintes no histórico recente, encolhida para zero com peso de 50 janelas independentes. Sem evidência, IC ≈ 0.
+3. **Busca**: compra e venda × 64 combinações de take e stop (0,25σ a 2σ) pela barreira dupla. Exige chance de take de pelo menos 45% e escolhe a maior expectativa líquida de custos por R.
+4. **Filtros**: FOMC, CPI ou emprego dentro do prazo, mercado fechado ou expectativa ≤ 0 resultam em **Sem entrada**.
+
+O resultado aparece num gráfico próprio (Lightweight Charts, Apache-2.0) com entrada, take, stop e prazo. Toda entrada vai para o **Checklist Sniper** deste navegador e para o placar público em R, líquido de custos, com no máximo uma por navegador, ativo e minuto. O BTC usa velas da Coinbase. O ouro usa as amostras de 1 minuto do Supabase, apenas até 15m. O sinal não tem vantagem comprovada: o placar em R é a medida real.
+
 ### Supabase Terminal
 
 O código fica no GitHub e a aplicação na Vercel. As migrações em supabase/migrations configuram as tabelas com RLS, sem acesso direto pelo navegador. A função terminal-history verifica a assinatura OIDC, emissor, público e identidade de produção dos projetos autorizados antes de acessar o banco com credencial interna do Supabase. O verificador padrão de JWT do gateway precisa ficar desativado para esse emissor externo. Os arquivos Deno são independentes do build Next.js.

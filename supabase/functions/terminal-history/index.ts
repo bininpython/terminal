@@ -62,6 +62,8 @@ Deno.serve(async (req) => {
       );
     }
     if (action === "board") return reply(await db("rpc/terminal_board", {}));
+    if (action === "sniper_board")
+      return reply(await db("rpc/terminal_sniper_board", {}));
     if (action === "log") {
       if (
         !/^[a-f0-9]{64}$/.test(viewer) ||

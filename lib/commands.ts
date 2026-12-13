@@ -10,6 +10,7 @@ export const commands = [
   "historico",
   "xauusd",
   "simular",
+  "sniper",
   "auto",
   "acertos",
   "juros",
